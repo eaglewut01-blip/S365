@@ -7,13 +7,15 @@ import { requireRole } from "@/lib/session";
 import type { VisitActivity } from "@/types/database";
 
 export type CheckinResult =
-  | { ok: false; reason: "bad_link" | "bad_phone" | "not_found" | "ask_staff" | "error" }
+  | { ok: false; reason: "bad_link" | "bad_phone" | "bad_name" | "not_found" | "ask_staff" | "not_ready" | "error" }
   // Recognised, but not let in: the front desk is told about these.
   | {
       ok: false;
       reason: "expired" | "frozen" | "no_package";
       name: string;
       expires_on: string | null;
+      pt_total?: number;
+      pt_remaining?: number;
       promotions: { title: string; body: string }[];
     }
   | {
@@ -35,11 +37,14 @@ export type CheckinResult =
 // database function, which is all a visitor is allowed to call.
 export async function selfCheckin(_prev: CheckinResult | null, formData: FormData): Promise<CheckinResult> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("self_checkin", {
-    p_token: String(formData.get("k") || ""),
-    p_phone: String(formData.get("phone") || ""),
-    p_activity: String(formData.get("activity") || "") || null,
-  });
+  const token = String(formData.get("k") || "");
+  const activity = String(formData.get("activity") || "") || null;
+  // Members registered without a phone number (visitors from abroad) use their name.
+  const fullName = String(formData.get("full_name") || "").trim();
+  const { data, error } = fullName
+    ? await supabase.rpc("self_checkin_by_name", { p_token: token, p_name: fullName.slice(0, 120), p_activity: activity })
+    : await supabase.rpc("self_checkin", { p_token: token, p_phone: String(formData.get("phone") || ""), p_activity: activity });
+  if (error && fullName && /self_checkin_by_name/.test(error.message)) return { ok: false, reason: "not_ready" };
   if (error || !data) return { ok: false, reason: "error" };
   if (data.ok && data.new) revalidatePath("/tools/crowd");
   return data as CheckinResult;

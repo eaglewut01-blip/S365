@@ -14,9 +14,10 @@ export type DoorEvent = {
   name: string;
   activity: VisitActivity | null;
   expiresOn: string | null;
+  ptTotal?: number;
+  ptLeft?: number;
   reason: "expired" | "frozen" | "no_package" | null;
   trainer?: string;
-  ptLeft?: number;
 };
 
 // What happened at the door since `since`: check-ins and scans that were
@@ -34,14 +35,14 @@ export async function doorEventsSince(since: string): Promise<DoorEvent[]> {
   const [checkins, attempts, signed] = await Promise.all([
     supabase
       .from("checkins")
-      .select("id, checked_in_at, activity, member:members(id, name, membership_expires_on)")
+      .select("id, checked_in_at, activity, member:members(id, name, membership_expires_on, pt_total, pt_remaining)")
       .eq("branch_id", profile.branch_id)
       .gt("checked_in_at", from)
       .order("checked_in_at")
       .limit(20),
     supabase
       .from("checkin_attempts")
-      .select("id, created_at, reason, member:members(id, name, membership_expires_on)")
+      .select("id, created_at, reason, member:members(id, name, membership_expires_on, pt_total, pt_remaining)")
       .eq("branch_id", profile.branch_id)
       .gt("created_at", from)
       .order("created_at")
@@ -57,15 +58,15 @@ export async function doorEventsSince(since: string): Promise<DoorEvent[]> {
       .limit(20),
   ]);
 
-  type MemberRef = { id: string; name: string; membership_expires_on: string | null } | null;
+  type MemberRef = { id: string; name: string; membership_expires_on: string | null; pt_total?: number; pt_remaining?: number } | null;
   const events: DoorEvent[] = [];
   for (const row of (checkins.data ?? []) as unknown as { id: string; checked_in_at: string; activity: VisitActivity | null; member: MemberRef }[]) {
     if (!row.member) continue;
-    events.push({ id: `c-${row.id}`, at: row.checked_in_at, type: "checkin", memberId: row.member.id, name: row.member.name, activity: row.activity, expiresOn: row.member.membership_expires_on, reason: null });
+    events.push({ id: `c-${row.id}`, at: row.checked_in_at, type: "checkin", memberId: row.member.id, name: row.member.name, activity: row.activity, expiresOn: row.member.membership_expires_on, ptTotal: row.member.pt_total, ptLeft: row.member.pt_remaining, reason: null });
   }
   for (const row of (attempts.data ?? []) as unknown as { id: string; created_at: string; reason: DoorEvent["reason"]; member: MemberRef }[]) {
     if (!row.member) continue;
-    events.push({ id: `a-${row.id}`, at: row.created_at, type: "blocked", memberId: row.member.id, name: row.member.name, activity: null, expiresOn: row.member.membership_expires_on, reason: row.reason });
+    events.push({ id: `a-${row.id}`, at: row.created_at, type: "blocked", memberId: row.member.id, name: row.member.name, activity: null, expiresOn: row.member.membership_expires_on, ptTotal: row.member.pt_total, ptLeft: row.member.pt_remaining, reason: row.reason });
   }
   // Names for signed PT sessions are looked up separately; see lib/supabase/lookup.ts.
   const signedRows = (signed.data ?? []) as { id: string; logged_at: string; member_id: string; trainer_id: string }[];

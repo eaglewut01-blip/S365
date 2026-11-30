@@ -299,27 +299,24 @@ create index if not exists checkin_attempts_branch_idx on public.checkin_attempt
 
 -- ----------------------------------------------------------------------------
 -- self_checkin: a member scans the front-desk QR and enters the phone number
--- they registered with. Open to visitors who are not signed in, so it answers
--- only for a valid QR secret and gives back the first name and dates, nothing
--- else. Scanning again within three hours does not add another visit; it only
--- updates what they said they came to do.
+-- they registered with, or (for members without a Thai phone number, such as
+-- visitors from abroad) their name. Open to visitors who are not signed in, so
+-- it answers only for a valid QR secret and gives back the first name, dates
+-- and hours, nothing else. Scanning again within three hours does not add
+-- another visit; it only updates what they said they came to do.
 --
--- Who gets in: only a membership that has not ended. Membership and PT are
--- sold separately, and PT hours alone do not open the door. An ended
--- membership, a membership on hold, or no membership at all is turned away
--- and recorded in checkin_attempts for the front desk.
+-- Who gets in: a membership that has not ended, or PT hours still to use
+-- (a PT client comes in for their session even without a monthly plan).
+-- A membership on hold, or neither of the two, is turned away and recorded in
+-- checkin_attempts for the front desk.
 -- ----------------------------------------------------------------------------
-drop function if exists public.self_checkin(text, text);
-create or replace function public.self_checkin(p_token text, p_phone text, p_activity text default null)
+create or replace function public.checkin_member(p_branch uuid, p_member uuid, p_activity text)
 returns jsonb
 language plpgsql
 security definer
 set search_path = public
 as $$
 declare
-  v_branch uuid;
-  v_digits text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
-  v_matches integer;
   v_member public.members%rowtype;
   v_last timestamptz;
   v_now timestamptz := now();
@@ -327,40 +324,19 @@ declare
   v_new boolean := false;
   v_reason text;
   v_activity text := case when p_activity in ('weights', 'cardio', 'class') then p_activity end;
+  v_membership boolean;
 begin
-  if coalesce(p_token, '') = '' then
-    return jsonb_build_object('ok', false, 'reason', 'bad_link');
-  end if;
-  select id into v_branch from public.branches where checkin_token = p_token;
-  if v_branch is null then
-    return jsonb_build_object('ok', false, 'reason', 'bad_link');
-  end if;
-  if length(v_digits) < 9 or length(v_digits) > 12 then
-    return jsonb_build_object('ok', false, 'reason', 'bad_phone');
-  end if;
-
-  -- Compare the last nine digits, so 081-234-5678, 0812345678 and
-  -- +66812345678 are the same number.
-  select count(*) into v_matches
-    from public.members
-   where branch_id = v_branch and status <> 'cancelled'
-     and right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 9) = right(v_digits, 9);
-
-  if v_matches = 0 then
+  select * into v_member from public.members where id = p_member and branch_id = p_branch;
+  if not found then
     return jsonb_build_object('ok', false, 'reason', 'not_found');
-  elsif v_matches > 1 then
-    return jsonb_build_object('ok', false, 'reason', 'ask_staff');
   end if;
 
-  select * into v_member
-    from public.members
-   where branch_id = v_branch and status <> 'cancelled'
-     and right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 9) = right(v_digits, 9);
-
+  v_membership := v_member.membership_expires_on is not null and v_member.membership_expires_on >= v_today;
   v_reason := case
     when v_member.status = 'frozen' then 'frozen'
-    when v_member.membership_expires_on is not null and v_member.membership_expires_on < v_today then 'expired'
-    when v_member.membership_expires_on is null then 'no_package'
+    when v_membership or v_member.pt_remaining > 0 then null
+    when v_member.membership_expires_on is not null then 'expired'
+    else 'no_package'
   end;
 
   if v_reason is not null then
@@ -369,13 +345,15 @@ begin
       select 1 from public.checkin_attempts
        where member_id = v_member.id and reason = v_reason and created_at > v_now - interval '5 minutes'
     ) then
-      insert into public.checkin_attempts (branch_id, member_id, reason) values (v_branch, v_member.id, v_reason);
+      insert into public.checkin_attempts (branch_id, member_id, reason) values (p_branch, v_member.id, v_reason);
     end if;
     return jsonb_build_object(
       'ok', false,
       'reason', v_reason,
       'name', split_part(btrim(v_member.name), ' ', 1),
       'expires_on', v_member.membership_expires_on,
+      'pt_total', v_member.pt_total,
+      'pt_remaining', v_member.pt_remaining,
       'promotions', public.promotions_for_member(v_member.id)
     );
   end if;
@@ -383,7 +361,7 @@ begin
   select max(checked_in_at) into v_last from public.checkins where member_id = v_member.id;
 
   if v_last is null or v_last < v_now - interval '3 hours' then
-    insert into public.checkins (member_id, branch_id, checked_in_at, activity) values (v_member.id, v_branch, v_now, v_activity);
+    insert into public.checkins (member_id, branch_id, checked_in_at, activity) values (v_member.id, p_branch, v_now, v_activity);
     update public.members set last_visit = v_today, visit_count = visit_count + 1 where id = v_member.id;
     v_last := v_now;
     v_new := true;
@@ -407,8 +385,100 @@ begin
 end;
 $$;
 
+-- Only the two functions below call this; nobody calls it directly.
+revoke all on function public.checkin_member(uuid, uuid, text) from public, anon, authenticated;
+
+drop function if exists public.self_checkin(text, text);
+create or replace function public.self_checkin(p_token text, p_phone text, p_activity text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_branch uuid;
+  v_digits text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  v_matches integer;
+  v_member uuid;
+begin
+  if coalesce(p_token, '') = '' then
+    return jsonb_build_object('ok', false, 'reason', 'bad_link');
+  end if;
+  select id into v_branch from public.branches where checkin_token = p_token;
+  if v_branch is null then
+    return jsonb_build_object('ok', false, 'reason', 'bad_link');
+  end if;
+  if length(v_digits) < 9 or length(v_digits) > 12 then
+    return jsonb_build_object('ok', false, 'reason', 'bad_phone');
+  end if;
+
+  -- Compare the last nine digits, so 081-234-5678, 0812345678 and
+  -- +66812345678 are the same number.
+  select count(*), min(id::text)::uuid into v_matches, v_member
+    from public.members
+   where branch_id = v_branch and status <> 'cancelled'
+     and right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 9) = right(v_digits, 9);
+
+  if v_matches = 0 then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  elsif v_matches > 1 then
+    return jsonb_build_object('ok', false, 'reason', 'ask_staff');
+  end if;
+  return public.checkin_member(v_branch, v_member, p_activity);
+end;
+$$;
+
 revoke all on function public.self_checkin(text, text, text) from public;
 grant execute on function public.self_checkin(text, text, text) to anon, authenticated;
+
+-- The same by name, for members registered without a phone number. Letters
+-- only are compared (no case, spaces, dots or brackets), the whole name or its
+-- beginning; it must point at exactly one member, otherwise the desk helps.
+create or replace function public.self_checkin_by_name(p_token text, p_name text, p_activity text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_branch uuid;
+  v_key text := lower(regexp_replace(coalesce(p_name, ''), '[[:space:][:punct:]]', '', 'g'));
+  v_matches integer;
+  v_member uuid;
+begin
+  if coalesce(p_token, '') = '' then
+    return jsonb_build_object('ok', false, 'reason', 'bad_link');
+  end if;
+  select id into v_branch from public.branches where checkin_token = p_token;
+  if v_branch is null then
+    return jsonb_build_object('ok', false, 'reason', 'bad_link');
+  end if;
+  if char_length(v_key) < 4 then
+    return jsonb_build_object('ok', false, 'reason', 'bad_name');
+  end if;
+
+  select count(*), min(id::text)::uuid into v_matches, v_member
+    from public.members
+   where branch_id = v_branch and status <> 'cancelled'
+     and lower(regexp_replace(name, '[[:space:][:punct:]]', '', 'g')) = v_key;
+  if v_matches = 0 then
+    select count(*), min(id::text)::uuid into v_matches, v_member
+      from public.members
+     where branch_id = v_branch and status <> 'cancelled'
+       and left(lower(regexp_replace(name, '[[:space:][:punct:]]', '', 'g')), char_length(v_key)) = v_key;
+  end if;
+
+  if v_matches = 0 then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  elsif v_matches > 1 then
+    return jsonb_build_object('ok', false, 'reason', 'ask_staff');
+  end if;
+  return public.checkin_member(v_branch, v_member, p_activity);
+end;
+$$;
+
+revoke all on function public.self_checkin_by_name(text, text, text) from public;
+grant execute on function public.self_checkin_by_name(text, text, text) to anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- trainer_slots: each trainer fills in their own day, hour by hour, so the

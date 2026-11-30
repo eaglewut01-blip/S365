@@ -109,7 +109,8 @@ export function DoorWatcher() {
               <div className="text-[12.5px] text-text-lo">
                 {blocked
                   ? `${card.reason ? REASON_LABEL[card.reason] : ""}${card.reason === "expired" && card.expiresOn ? ` (${expiryLabel(card.expiresOn)})` : ""}`
-                  : `${card.activity ? `${ACTIVITY_LABEL[card.activity]} · ` : ""}${card.expiresOn ? expiryLabel(card.expiresOn) : "ไม่มีแพ็กเกจสมาชิก (PT)"}`}
+                  : `${card.activity ? `${ACTIVITY_LABEL[card.activity]} · ` : ""}รายเดือน ${card.expiresOn ? expiryLabel(card.expiresOn) : "ไม่มี"}`}
+                {(card.ptTotal ?? 0) > 0 && ` · PT เหลือ ${card.ptLeft} ชม.`}
               </div>
             </div>
             <button onClick={() => dismiss(card.id)} aria-label="ปิด" className="cursor-pointer border-none bg-transparent p-0 text-text-faint hover:text-text-hi">

@@ -19,7 +19,7 @@ export default async function CheckInPage() {
     ),
     supabase
       .from("checkins")
-      .select("*, member:members(id, name, membership_expires_on)")
+      .select("*, member:members(id, name, membership_expires_on, pt_total, pt_remaining)")
       .eq("branch_id", branchId)
       .gte("checked_in_at", startOfDay.toISOString())
       .order("checked_in_at", { ascending: false }),

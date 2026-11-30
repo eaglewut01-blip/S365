@@ -14,8 +14,21 @@ export type CheckinRow = {
   id: string;
   checked_in_at: string;
   activity?: VisitActivity | null;
-  member: { id: string; name: string; membership_expires_on?: string | null } | null;
+  member: { id: string; name: string; membership_expires_on?: string | null; pt_total?: number; pt_remaining?: number } | null;
 };
+
+// Membership and PT left, in one short line for the desk.
+function Left({ expiresOn, ptTotal, ptRemaining }: { expiresOn?: string | null; ptTotal?: number; ptRemaining?: number }) {
+  const expiry = expiryState(expiresOn);
+  return (
+    <span className="ml-2 text-xs">
+      <span className={expiry.state === "expired" || expiry.state === "none" ? "text-coral" : expiry.state === "soon" ? "text-amber" : "text-text-lo"}>
+        รายเดือน {expiry.state === "none" ? "ไม่มี" : expiryLabel(expiresOn)}
+      </span>
+      {(ptTotal ?? 0) > 0 && <span className={(ptRemaining ?? 0) <= 2 ? "text-amber" : "text-text-lo"}> · PT เหลือ {ptRemaining} ชม.</span>}
+    </span>
+  );
+}
 
 export type AttemptRow = {
   id: string;
@@ -81,7 +94,10 @@ export function CheckInClient({
           <div className="mt-1.5 overflow-hidden rounded-[10px] border border-border-strong bg-panel-raised">
             {matches.map((m) => (
               <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3.5 py-2.5 first:border-t-0">
-                <span className="text-sm text-text-hi">{m.name}</span>
+                <span className="text-sm text-text-hi">
+                  {m.name}
+                  <Left expiresOn={m.membership_expires_on} ptTotal={m.pt_total} ptRemaining={m.pt_remaining} />
+                </span>
                 <span className="flex flex-wrap gap-1.5">
                   {ACTIVITIES.map((activity) => (
                     <button
@@ -165,7 +181,6 @@ export function CheckInClient({
         <h3 className="m-0 mb-3 font-heading text-sm text-text-hi">เช็คอินวันนี้</h3>
         {checkins.length === 0 && <div className="text-[13px] text-text-faint">ยังไม่มีการเช็คอินวันนี้</div>}
         {checkins.map((ci) => {
-          const expiry = expiryState(ci.member?.membership_expires_on);
           return (
             <div key={ci.id} className="flex items-center justify-between gap-3 border-t border-border py-2 first:border-t-0">
               <span className="text-[13.5px] text-text-hi">
@@ -176,11 +191,7 @@ export function CheckInClient({
                 ) : (
                   "-"
                 )}
-                {(expiry.state === "expired" || expiry.state === "soon" || expiry.state === "none") && (
-                  <span className={`ml-2 text-xs ${expiry.state === "soon" ? "text-amber" : "text-coral"}`}>
-                    {expiryLabel(ci.member?.membership_expires_on)}
-                  </span>
-                )}
+                {ci.member && <Left expiresOn={ci.member.membership_expires_on} ptTotal={ci.member.pt_total} ptRemaining={ci.member.pt_remaining} />}
               </span>
               <span className="flex flex-shrink-0 items-center gap-2.5 whitespace-nowrap text-[12.5px] text-text-faint">
                 {ci.member && !lockers.notReady && (lockerOf.has(ci.member.id) ? (

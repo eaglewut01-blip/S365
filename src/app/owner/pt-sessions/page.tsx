@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { PageHeader } from "@/components/ui/Card";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -99,6 +99,15 @@ export default async function OwnerPtSessionsPage({ searchParams }: { searchPara
         <Link href={following} aria-label="ช่วงถัดไป" className={navLink}>
           <ChevronRight size={16} />
         </Link>
+        {profile.role === "owner" || !profile.counter_only ? (
+          <a
+            href={`/owner/pt-sessions/export?from=${start}&to=${end}`}
+            download
+            className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-strong px-3.5 font-body text-[13px] font-semibold text-text-hi no-underline hover:bg-white/5"
+          >
+            <Download size={14} /> Export Excel สรุปยอดเทรน
+          </a>
+        ) : null}
       </div>
       {/* Say so when the list could not be read, rather than looking like an empty month. */}
       {error && (
