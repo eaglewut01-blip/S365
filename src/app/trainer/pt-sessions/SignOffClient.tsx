@@ -11,7 +11,7 @@ import { signPtSession } from "@/lib/actions/pt-sessions";
 import { formatDateTh } from "@/lib/dates";
 
 export type SignClient = { id: string; name: string; total: number; left: number; mine: boolean };
-export type SignedSession = { id: string; date: string; time: string; name: string; signature: string | null };
+export type SignedSession = { id: string; date: string; time: string; name: string; signature: string | null; image?: string | null; hours?: number };
 
 function ClientButton({ client, onPick }: { client: SignClient; onPick: () => void }) {
   return (
@@ -169,14 +169,14 @@ export function SignOffClient({ clients, signed, today, trainerName, startWith, 
           <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-panel px-4 py-2.5">
             <div className="min-w-0">
               <div className="truncate text-[14px] font-medium text-text-hi">{s.name}</div>
-              <div className="text-[12.5px] text-text-faint">{s.time} น.</div>
+              {s.time && <div className="text-[12.5px] text-text-faint">{s.time} น.</div>}
             </div>
-            <SignatureView signature={s.signature} className="h-11 w-24 flex-shrink-0 rounded-md bg-white" />
+            <SignatureView signature={s.signature} image={s.image} className="h-11 w-24 flex-shrink-0 rounded-md" />
           </div>
         ))}
         {signedToday.length === 0 && <div className="text-[13px] text-text-faint">ยังไม่มี</div>}
       </div>
-      <div className="mt-4 text-[13px] text-text-lo">30 วันล่าสุดเทรนไปแล้ว {signed.length} ชั่วโมง</div>
+      <div className="mt-4 text-[13px] text-text-lo">30 วันล่าสุดเทรนไปแล้ว {signed.reduce((n, s) => n + (s.hours ?? 1), 0)} ชั่วโมง</div>
     </div>
   );
 }

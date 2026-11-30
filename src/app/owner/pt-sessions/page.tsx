@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui/Card";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { byId } from "@/lib/supabase/lookup";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { addDays, addMonths, daysBetween, formatDateTh, mondayOf, todayBangkok } from "@/lib/dates";
 import type { PtSession } from "@/types/database";
 import { PtSessionsClient, type PtSessionRow } from "./PtSessionsClient";
@@ -32,17 +33,21 @@ export default async function OwnerPtSessionsPage({ searchParams }: { searchPara
   const isThisWeek = ranged && start === weekStart && end === addDays(weekStart, 6);
   const period = isToday ? "วันนี้" : isThisWeek ? "สัปดาห์นี้" : ranged ? "ช่วงที่เลือก" : month === currentMonth ? "เดือนนี้" : "เดือนที่เลือก";
 
-  const { data, error } = await supabase
-    .from("pt_sessions")
-    .select("*")
-    .eq("branch_id", profile.branch_id ?? "")
-    .gte("session_date", start)
-    .lte("session_date", end)
-    .order("logged_at", { ascending: false })
-    .limit(1000);
+  const { data, error } = await fetchAll<PtSession>((from, to) =>
+    supabase
+      .from("pt_sessions")
+      .select("*")
+      .eq("branch_id", profile.branch_id ?? "")
+      .gte("session_date", start)
+      .lte("session_date", end)
+      .order("session_date", { ascending: false })
+      .order("logged_at", { ascending: false })
+      .order("id")
+      .range(from, to)
+  );
 
   // Names are looked up separately rather than embedded; see lib/supabase/lookup.ts.
-  const rows = (data ?? []) as PtSession[];
+  const rows = data;
   const [members, trainers] = await Promise.all([
     byId<{ id: string; name: string; pt_total: number; pt_remaining: number }>(supabase, "members", "id, name, pt_total, pt_remaining", rows.map((s) => s.member_id)),
     byId<{ id: string; full_name: string }>(supabase, "profiles", "id, full_name", rows.map((s) => s.trainer_id)),
@@ -50,11 +55,17 @@ export default async function OwnerPtSessionsPage({ searchParams }: { searchPara
   const sessions: PtSessionRow[] = rows.map((s) => ({
     id: s.id,
     date: s.session_date,
-    time: s.session_time.slice(0, 5),
+    // The previous system kept the day only.
+    time: s.legacy_code ? "" : s.session_time.slice(0, 5),
     status: s.status,
     signature: s.signature ?? null,
+    image: s.signature_image ?? null,
     member: members.get(s.member_id) ?? { name: "", pt_total: 0, pt_remaining: 0 },
-    trainerName: trainers.get(s.trainer_id)?.full_name ?? "",
+    trainerName: (s.trainer_id && trainers.get(s.trainer_id)?.full_name) || s.legacy_trainer || "",
+    hours: s.hours ?? 1,
+    price: s.price_label ?? "",
+    value: s.session_value === null || s.session_value === undefined ? null : Number(s.session_value),
+    legacy: Boolean(s.legacy_code),
   }));
 
   const monthLabel = new Date(`${start}T12:00:00Z`).toLocaleDateString("th-TH", { timeZone: "UTC", month: "long", year: "numeric" });
@@ -107,6 +118,11 @@ export default async function OwnerPtSessionsPage({ searchParams }: { searchPara
           >
             <Download size={14} /> Export Excel สรุปยอดเทรน
           </a>
+        ) : null}
+        {profile.role === "owner" ? (
+          <Link href="/owner/pt-sessions/import" className="inline-flex h-9 items-center rounded-lg px-2 text-[12.5px] text-text-lo underline hover:text-text-hi">
+            นำเข้าประวัติจากระบบเดิม
+          </Link>
         ) : null}
       </div>
       {/* Say so when the list could not be read, rather than looking like an empty month. */}

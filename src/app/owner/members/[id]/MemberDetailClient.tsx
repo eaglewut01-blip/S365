@@ -375,7 +375,7 @@ function PurchaseRow({ purchase, memberId, sellerName, isOwner }: { purchase: Me
   );
 }
 
-export type PtVisit = { id: string; session_date: string; session_time: string; status: string; signature: string | null; trainer_id: string };
+export type PtVisit = { id: string; session_date: string; session_time: string; status: string; signature: string | null; trainer_id: string | null; signature_image?: string | null; legacy_trainer?: string | null; legacy_code?: string | null; hours?: number };
 
 export function MemberDetailClient({
   member,
@@ -475,16 +475,20 @@ export function MemberDetailClient({
           </div>
 
           {/* Each PT hour the member signed for on a trainer's phone. */}
-          <h2 className="m-0 mt-6 mb-2.5 font-heading text-[15px] text-text-hi">เซ็นรับการเทรนแล้ว {sessions.length} ครั้ง</h2>
+          <h2 className="m-0 mt-6 mb-2.5 font-heading text-[15px] text-text-hi">เซ็นรับการเทรนแล้ว {sessions.reduce((n, s) => n + (s.hours ?? 1), 0)} ชั่วโมง</h2>
           <div className="overflow-hidden rounded-xl border border-border">
             {sessions.length === 0 && <div className="bg-panel px-4 py-5 text-[13px] text-text-faint">ยังไม่มีการเซ็นรับการเทรนในระบบนี้</div>}
             {sessions.map((s) => (
               <div key={s.id} className="flex items-center justify-between gap-3 border-t border-border bg-panel px-4 py-2.5 first:border-t-0">
                 <div className="text-[13.5px] text-text-hi">
-                  {formatDateTh(s.session_date)} <span className="text-text-faint">เวลา {s.session_time.slice(0, 5)} น.</span>
-                  <div className="text-xs text-text-lo">เทรนเนอร์ {names.get(s.trainer_id) ?? "-"}</div>
+                  {formatDateTh(s.session_date)} {!s.legacy_code && <span className="text-text-faint">เวลา {s.session_time.slice(0, 5)} น.</span>}
+                  <div className="text-xs text-text-lo">
+                    เทรนเนอร์ {(s.trainer_id && names.get(s.trainer_id)) || s.legacy_trainer || "-"}
+                    {(s.hours ?? 1) !== 1 ? ` · ${s.hours} ชั่วโมง` : ""}
+                    {s.legacy_code ? " · จากระบบเดิม" : ""}
+                  </div>
                 </div>
-                <SignatureView signature={s.signature} className="h-11 w-24 flex-shrink-0 rounded-md bg-white" />
+                <SignatureView signature={s.signature} image={s.signature_image} className="h-11 w-24 flex-shrink-0 rounded-md" />
               </div>
             ))}
           </div>

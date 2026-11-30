@@ -607,6 +607,22 @@ $$;
 -- that one step records the session and takes one hour off the client's PT.
 -- ============================================================================
 alter table public.pt_sessions add column if not exists signature text;
+-- Sessions carried over from the previous system: the trainer may have left
+-- (no account here, so only their name), the signature is a small picture,
+-- and each row keeps the old system's number so a second import adds nothing.
+alter table public.pt_sessions alter column trainer_id drop not null;
+alter table public.pt_sessions add column if not exists legacy_code text;
+alter table public.pt_sessions add column if not exists legacy_trainer text;
+alter table public.pt_sessions add column if not exists signature_image text;
+alter table public.pt_sessions add column if not exists hours integer not null default 1;
+-- "12,420/12": the purchase price over its hours; session_value is one hour's share.
+alter table public.pt_sessions add column if not exists price_label text;
+alter table public.pt_sessions add column if not exists session_value numeric(10, 2);
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'pt_sessions_legacy_code_key') then
+    alter table public.pt_sessions add constraint pt_sessions_legacy_code_key unique (legacy_code);
+  end if;
+end $$;
 
 create or replace function public.sign_pt_session(p_member uuid, p_signature text)
 returns jsonb
@@ -621,6 +637,8 @@ declare
   v_now timestamptz := now();
   v_local timestamp := (now() at time zone 'Asia/Bangkok');
   v_id uuid;
+  v_price text;
+  v_value numeric;
 begin
   if auth.uid() is null or v_branch is null or v_role is null or v_role not in ('trainer', 'owner', 'staff') then
     return jsonb_build_object('ok', false, 'reason', 'not_allowed');
@@ -645,8 +663,17 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'just_signed', 'remaining', v_member.pt_remaining);
   end if;
 
-  insert into public.pt_sessions (member_id, trainer_id, branch_id, session_date, session_time, status, logged_at, resolved_at, signature)
-  values (p_member, auth.uid(), v_branch, v_local::date, v_local::time, 'approved', v_now, v_now, p_signature)
+  -- What one hour is worth, from the client's latest PT purchase: its price
+  -- over its hours, the same way the previous system reported it.
+  select p.amount::text || '/' || p.pt_sessions::text, round(p.amount / nullif(p.pt_sessions, 0), 2)
+    into v_price, v_value
+    from public.member_purchases p
+   where p.member_id = p_member and p.kind = 'pt' and p.pt_sessions > 0
+   order by p.purchased_on desc, p.created_at desc
+   limit 1;
+
+  insert into public.pt_sessions (member_id, trainer_id, branch_id, session_date, session_time, status, logged_at, resolved_at, signature, price_label, session_value)
+  values (p_member, auth.uid(), v_branch, v_local::date, v_local::time, 'approved', v_now, v_now, p_signature, v_price, v_value)
   returning id into v_id;
 
   update public.members

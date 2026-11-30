@@ -80,7 +80,7 @@ export interface Checkin {
 export interface PtSession {
   id: string;
   member_id: string;
-  trainer_id: string;
+  trainer_id: string | null;
   branch_id: string;
   session_date: string;
   session_time: string;
@@ -88,6 +88,13 @@ export interface PtSession {
   logged_at: string;
   resolved_at: string | null;
   signature?: string | null;
+  // Carried over from the previous system (see pt_sessions in memberships.sql).
+  legacy_code?: string | null;
+  legacy_trainer?: string | null;
+  signature_image?: string | null;
+  hours?: number;
+  price_label?: string | null;
+  session_value?: number | null;
 }
 
 export type VisitActivity = "weights" | "cardio" | "class";

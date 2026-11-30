@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { expiryLabel, expiryState, formatDateTh } from "@/lib/dates";
 import { PT_LOW_HOURS } from "@/lib/labels";
-import type { Member, MemberPurchase } from "@/types/database";
+import type { Member, MemberPurchase, PtSession } from "@/types/database";
 
 export const metadata = { title: "ลูกค้าของฉัน | S365 Fitness" };
 
@@ -21,11 +21,11 @@ export default async function TrainerClientPage({ params }: { params: Promise<{ 
   if (!member || member.pt_trainer_id !== trainer.id) notFound();
 
   const [sessionsResult, purchasesResult] = await Promise.all([
-    supabase.from("pt_sessions").select("id, session_date, session_time, status, signature").eq("member_id", id).eq("trainer_id", trainer.id).order("logged_at", { ascending: false }).limit(200),
+    supabase.from("pt_sessions").select("*").eq("member_id", id).eq("trainer_id", trainer.id).order("session_date", { ascending: false }).order("logged_at", { ascending: false }).limit(300),
     // Row level security returns only the sales this trainer made or trains for.
     supabase.from("member_purchases").select("*").eq("member_id", id).order("purchased_on", { ascending: false }).limit(100),
   ]);
-  const sessions = ((sessionsResult.data ?? []) as { id: string; session_date: string; session_time: string; status: string; signature: string | null }[]).filter((s) => s.status === "approved");
+  const sessions = ((sessionsResult.data ?? []) as PtSession[]).filter((s) => s.status === "approved");
   const purchases = (purchasesResult.data ?? []) as MemberPurchase[];
 
   const membership = expiryState(member.membership_expires_on);
@@ -74,14 +74,14 @@ export default async function TrainerClientPage({ params }: { params: Promise<{ 
         </Link>
       </div>
 
-      <h2 className="mt-7 mb-2 font-heading text-[15px] text-text-hi">เทรนกับฉันแล้ว {sessions.length} ครั้ง</h2>
+      <h2 className="mt-7 mb-2 font-heading text-[15px] text-text-hi">เทรนกับฉันแล้ว {sessions.reduce((n, s) => n + (s.hours ?? 1), 0)} ชั่วโมง</h2>
       <div className="flex flex-col gap-2">
         {sessions.map((s) => (
           <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-panel px-4 py-2.5">
             <div className="text-[14px] text-text-hi">
-              {formatDateTh(s.session_date)} <span className="text-text-faint">เวลา {s.session_time.slice(0, 5)} น.</span>
+              {formatDateTh(s.session_date)} {!s.legacy_code && <span className="text-text-faint">เวลา {s.session_time.slice(0, 5)} น.</span>}
             </div>
-            <SignatureView signature={s.signature} className="h-11 w-24 flex-shrink-0 rounded-md bg-white" />
+            <SignatureView signature={s.signature} image={s.signature_image} className="h-11 w-24 flex-shrink-0 rounded-md" />
           </div>
         ))}
         {sessions.length === 0 && <div className="text-[13px] text-text-faint">ยังไม่มีการเซ็นรับการเทรนในระบบนี้</div>}

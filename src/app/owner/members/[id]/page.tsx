@@ -19,7 +19,7 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
     supabase.from("member_purchases").select("*").eq("member_id", id).order("purchased_on", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("packages").select("*").eq("branch_id", branchId).eq("active", true).order("kind").order("price"),
     supabase.from("profiles").select("*").eq("branch_id", branchId).in("role", ["owner", "staff", "trainer", "left"]).order("full_name"),
-    supabase.from("pt_sessions").select("id, session_date, session_time, status, signature, trainer_id").eq("member_id", id).order("logged_at", { ascending: false }).limit(200),
+    supabase.from("pt_sessions").select("*").eq("member_id", id).order("session_date", { ascending: false }).order("logged_at", { ascending: false }).limit(500),
   ]);
 
   return (

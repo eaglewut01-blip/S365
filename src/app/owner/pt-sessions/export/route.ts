@@ -3,10 +3,12 @@ import writeExcelFile from "write-excel-file/node";
 import { getCurrentProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { byId } from "@/lib/supabase/lookup";
+import { fetchAll } from "@/lib/supabase/fetch-all";
+import { dataUrlPng, signaturePng } from "@/lib/signature-png";
 import { daysBetween, formatDateTh } from "@/lib/dates";
 import type { PtSession } from "@/types/database";
 
-type Cell = { value?: string | number; fontWeight?: "bold"; align?: "right" };
+type Cell = { value?: string | number; fontWeight?: "bold"; align?: "right"; format?: string; height?: number };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const bold = (value: string): Cell => ({ value, fontWeight: "bold" });
 
@@ -34,67 +36,86 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("pt_sessions")
-    .select("*")
-    .eq("branch_id", profile.branch_id)
-    .eq("status", "approved")
-    .gte("session_date", from)
-    .lte("session_date", to)
-    .order("session_date")
-    .order("session_time")
-    .limit(5000);
+  const { data: rows, error } = await fetchAll<PtSession>((start, stop) =>
+    supabase
+      .from("pt_sessions")
+      .select("*")
+      .eq("branch_id", profile.branch_id!)
+      .eq("status", "approved")
+      .gte("session_date", from)
+      .lte("session_date", to)
+      .order("session_date")
+      .order("session_time")
+      .order("id")
+      .range(start, stop)
+  );
   if (error) return new NextResponse(`โหลดเซสชันไม่ได้: ${error.message}`, { status: 500 });
 
-  const rows = (data ?? []) as PtSession[];
   const [members, trainers] = await Promise.all([
     byId<{ id: string; name: string; phone: string | null; pt_remaining: number }>(supabase, "members", "id, name, phone, pt_remaining", rows.map((s) => s.member_id)),
     byId<{ id: string; full_name: string }>(supabase, "profiles", "id, full_name", rows.map((s) => s.trainer_id)),
   ]);
 
+  // Trainers who left have no account here; their name came from the previous system.
+  const nameOf = (s: PtSession) => (s.trainer_id && trainers.get(s.trainer_id)?.full_name) || s.legacy_trainer || "ไม่ระบุ";
+  const hoursOf = (s: PtSession) => s.hours ?? 1;
+  const worth = (s: PtSession) => (s.session_value === null || s.session_value === undefined ? 0 : Number(s.session_value) * hoursOf(s));
+  const sum = (list: PtSession[], f: (s: PtSession) => number) => list.reduce((n, s) => n + f(s), 0);
   const byTrainer = new Map<string, PtSession[]>();
-  for (const s of rows) byTrainer.set(s.trainer_id, [...(byTrainer.get(s.trainer_id) ?? []), s]);
-  const order = [...byTrainer.entries()].sort((a, b) => b[1].length - a[1].length);
-  const nameOf = (id: string) => trainers.get(id)?.full_name ?? "ไม่ระบุ";
+  for (const s of rows) byTrainer.set(nameOf(s), [...(byTrainer.get(nameOf(s)) ?? []), s]);
+  const order = [...byTrainer.entries()].sort((a, b) => sum(b[1], hoursOf) - sum(a[1], hoursOf));
   const period = from === to ? formatDateTh(from) : `${formatDateTh(from)} ถึง ${formatDateTh(to)}`;
+  const money = (n: number): Cell => ({ value: Math.round(n * 100) / 100, align: "right", format: "#,##0.00" });
 
   const summary: Cell[][] = [
     [bold(`สรุปชั่วโมงเทรน PT ${period}`)],
     [],
-    [bold("เทรนเนอร์"), bold("ชั่วโมงที่เทรน"), bold("ลูกค้า (คน)"), bold("วันที่มาเทรน (วัน)")],
-    ...order.map(([id, list]): Cell[] => [
-      { value: nameOf(id) },
-      { value: list.length, align: "right" },
+    [bold("เทรนเนอร์"), bold("ชั่วโมงที่เทรน"), bold("ลูกค้า (คน)"), bold("วันที่มาเทรน (วัน)"), bold("มูลค่า (บาท)")],
+    ...order.map(([name, list]): Cell[] => [
+      { value: name },
+      { value: sum(list, hoursOf), align: "right" },
       { value: new Set(list.map((s) => s.member_id)).size, align: "right" },
       { value: new Set(list.map((s) => s.session_date)).size, align: "right" },
+      money(sum(list, worth)),
     ]),
-    [bold("รวม"), { value: rows.length, fontWeight: "bold", align: "right" }, { value: new Set(rows.map((s) => s.member_id)).size, fontWeight: "bold", align: "right" }, {}],
+    [bold("รวม"), { value: sum(rows, hoursOf), fontWeight: "bold", align: "right" }, { value: new Set(rows.map((s) => s.member_id)).size, fontWeight: "bold", align: "right" }, {}, { ...money(sum(rows, worth)), fontWeight: "bold" }],
   ];
 
+  // One sheet per trainer, set out like the previous system's report, with
+  // each signature as a picture in its row.
+  const ROW_HEIGHT = 42; // points
   const taken = new Set<string>(["สรุป"]);
   const sheets = [
-    { data: summary, sheet: "สรุป", columns: [{ width: 24 }, { width: 16 }, { width: 14 }, { width: 18 }] },
-    ...order.map(([id, list]) => ({
-      sheet: sheetName(nameOf(id), taken),
-      columns: [{ width: 6 }, { width: 14 }, { width: 8 }, { width: 34 }, { width: 14 }, { width: 18 }, { width: 14 }],
-      stickyRowsCount: 1,
-      data: [
-        [bold("ลำดับ"), bold("วันที่"), bold("เวลา"), bold("ลูกค้า"), bold("เบอร์โทร"), bold("PT เหลือตอนนี้ (ชม.)"), bold("ลูกค้าเซ็น")],
+    { data: summary, sheet: "สรุป", columns: [{ width: 24 }, { width: 16 }, { width: 14 }, { width: 18 }, { width: 16 }] },
+    ...order.map(([name, list]) => {
+      const images: { content: Buffer; contentType: string; width: number; height: number; dpi: number; anchor: { row: number; column: number }; offsetX: number; offsetY: number }[] = [];
+      const data: Cell[][] = [
+        [bold("วันที่"), bold("เวลา"), bold("Personal Trainer"), bold("ลูกค้า"), bold("จำนวนครั้ง"), bold("ราคา/ครั้ง"), bold("จำนวนเงิน"), bold("ลายเซ็น")],
         ...list.map((s, i): Cell[] => {
           const client = members.get(s.member_id);
+          const picture = dataUrlPng(s.signature_image) ?? signaturePng(s.signature);
+          if (picture) images.push({ content: picture, contentType: "image/png", width: 96, height: 48, dpi: 96, anchor: { row: i + 2, column: 8 }, offsetX: 4, offsetY: 4 });
           return [
-            { value: i + 1, align: "right" },
-            { value: formatDateTh(s.session_date) },
-            { value: s.session_time.slice(0, 5) },
+            { value: formatDateTh(s.session_date), height: ROW_HEIGHT },
+            { value: s.legacy_code ? "" : s.session_time.slice(0, 5) },
+            { value: name },
             { value: client?.name ?? "-" },
-            { value: client?.phone ?? "" },
-            { value: client?.pt_remaining ?? 0, align: "right" },
-            { value: s.signature ? "เซ็นแล้ว" : "ยืนยันโดยพนักงาน" },
+            { value: hoursOf(s), align: "right" },
+            { value: s.price_label ?? "" },
+            s.session_value === null || s.session_value === undefined ? {} : money(worth(s)),
+            { value: picture ? "" : "ไม่มีลายเซ็น" },
           ];
         }),
-        [{}, bold("รวม"), {}, { value: `${list.length} ชั่วโมง · ${new Set(list.map((s) => s.member_id)).size} คน`, fontWeight: "bold" }],
-      ] as Cell[][],
-    })),
+        [bold("รวม"), {}, {}, { value: `${new Set(list.map((s) => s.member_id)).size} คน`, fontWeight: "bold" }, { value: sum(list, hoursOf), fontWeight: "bold", align: "right" }, {}, { ...money(sum(list, worth)), fontWeight: "bold" }, {}],
+      ];
+      return {
+        sheet: sheetName(name, taken),
+        columns: [{ width: 14 }, { width: 8 }, { width: 16 }, { width: 34 }, { width: 11 }, { width: 16 }, { width: 14 }, { width: 16 }],
+        stickyRowsCount: 1,
+        data,
+        images,
+      };
+    }),
   ];
 
   const buffer = await writeExcelFile(sheets).toBuffer();
