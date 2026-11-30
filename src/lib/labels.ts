@@ -49,3 +49,16 @@ export function packageTerms(p: Pick<Package, "kind" | "months" | "bonus_months"
   if (!base) return bonus || "-";
   return base + (bonus ? ` + แถม ${bonus}` : "");
 }
+
+// "3 เดือน 15 วัน", or "" for nothing.
+export function monthsDays(months: number, days: number): string {
+  return [months ? `${months} เดือน` : "", days ? `${days} วัน` : ""].filter(Boolean).join(" ");
+}
+
+// The name a membership sale is saved under: the package, or the months and
+// days typed in by hand, plus anything given free on top of it.
+export function membershipSaleName(packageName: string | null, months: number, days: number, extraMonths: number, extraDays: number): string {
+  const base = packageName ?? `สมาชิก ${monthsDays(months, days)} (กำหนดเอง)`;
+  const extra = monthsDays(extraMonths, extraDays);
+  return extra ? `${base} + แถมเพิ่ม ${extra}` : base;
+}

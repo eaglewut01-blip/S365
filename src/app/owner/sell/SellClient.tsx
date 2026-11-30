@@ -7,9 +7,9 @@ import { PageHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
 import { recordSale, type SaleResult } from "@/lib/actions/purchases";
-import { expiryLabel, membershipEnd, suggestedStart, todayBangkok } from "@/lib/dates";
+import { expiryLabel, formatDateTh, membershipEnd, suggestedStart, todayBangkok } from "@/lib/dates";
 import { formatBaht } from "@/lib/format";
-import { PAYMENT_LABEL, packageTerms } from "@/lib/labels";
+import { PAYMENT_LABEL, membershipSaleName, packageTerms } from "@/lib/labels";
 import { uploadPaymentProof } from "@/lib/payment-proof";
 import type { Package, Profile } from "@/types/database";
 
@@ -121,6 +121,11 @@ function SaleForm({
   const [startsOn, setStartsOn] = useState(todayBangkok());
   const [endsTyped, setEndsTyped] = useState("");
   const [membershipAmount, setMembershipAmount] = useState("");
+  // Months and days typed by hand ("custom" package), and anything given free on top.
+  const [customMonths, setCustomMonths] = useState("");
+  const [customDays, setCustomDays] = useState("");
+  const [extraMonths, setExtraMonths] = useState("");
+  const [extraDays, setExtraDays] = useState("");
   const [hours, setHours] = useState("");
   const [bonus, setBonus] = useState("");
   const [perHour, setPerHour] = useState("");
@@ -169,7 +174,13 @@ function SaleForm({
       : customers.filter((c) => c.name.toLowerCase().includes(text) || (digits.length >= 3 && (c.phone ?? "").replace(/\D/g, "").includes(digits))).slice(0, 8);
 
   const pkg = packages.find((p) => p.id === packageId);
-  const endsOn = endsTyped || (pkg && startsOn ? membershipEnd(startsOn, pkg.months, pkg.bonus_months, pkg.bonus_days) : "");
+  const isCustom = packageId === "custom";
+  const n = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
+  const baseMonths = isCustom ? n(customMonths) : pkg ? pkg.months + pkg.bonus_months : 0;
+  const baseDays = isCustom ? n(customDays) : pkg ? pkg.bonus_days : 0;
+  const hasLength = baseMonths + baseDays > 0;
+  const endsOn = endsTyped || (hasLength && startsOn ? membershipEnd(startsOn, baseMonths, n(extraMonths), baseDays + n(extraDays)) : "");
+  const membershipLabel = isCustom ? membershipSaleName(null, n(customMonths), n(customDays), n(extraMonths), n(extraDays)) : pkg ? membershipSaleName(pkg.name, 0, 0, n(extraMonths), n(extraDays)) : "";
   const h = Math.max(0, Math.floor(Number(hours) || 0));
   const free = Math.max(0, Math.floor(Number(bonus) || 0));
   const ptAmount = ptTyped || (h > 0 && Number(perHour) > 0 ? String(Math.round(h * Number(perHour))) : "");
@@ -279,54 +290,82 @@ function SaleForm({
         {sellMembership && (
           <div className="mb-3 rounded-lg border border-border p-3.5">
             <div className="mb-2.5 text-[13px] font-semibold text-text-hi">สมาชิกรายเดือน</div>
-            {packages.length === 0 ? (
-              <p className="m-0 text-[13px] text-amber">
-                ยังไม่มีแพ็กเกจสมาชิก เจ้าของสร้างได้ที่เมนู{" "}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Field label="แพ็กเกจ" className="col-span-2">
+                <Select
+                  name="package_id"
+                  value={packageId}
+                  onChange={(e) => {
+                    const next = packages.find((p) => p.id === e.target.value);
+                    setPackageId(e.target.value);
+                    if (e.target.value !== "custom") setMembershipAmount(next ? String(Number(next.price)) : "");
+                    setEndsTyped("");
+                  }}
+                  required
+                >
+                  <option value="">เลือกแพ็กเกจ</option>
+                  {packages.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({packageTerms(p)})
+                    </option>
+                  ))}
+                  <option value="custom">กำหนดเอง (ใส่จำนวนเดือนและวันเอง)</option>
+                </Select>
+              </Field>
+              <Field label="วันเริ่ม">
+                <Input
+                  name="starts_on"
+                  type="date"
+                  value={startsOn}
+                  onChange={(e) => {
+                    setStartsOn(e.target.value);
+                    setEndsTyped("");
+                  }}
+                  required
+                />
+              </Field>
+              <Field label="วันหมดอายุ (แก้ได้)">
+                <Input name="ends_on" type="date" value={endsOn} onChange={(e) => setEndsTyped(e.target.value)} required />
+              </Field>
+              {isCustom && (
+                <>
+                  <Field label="จำนวนเดือนที่ซื้อ">
+                    <Input name="custom_months" type="number" min={0} max={60} step="1" inputMode="numeric" value={customMonths} onChange={(e) => { setCustomMonths(e.target.value); setEndsTyped(""); }} placeholder="0" />
+                  </Field>
+                  <Field label="จำนวนวันที่ซื้อ">
+                    <Input name="custom_days" type="number" min={0} max={365} step="1" inputMode="numeric" value={customDays} onChange={(e) => { setCustomDays(e.target.value); setEndsTyped(""); }} placeholder="0" />
+                  </Field>
+                </>
+              )}
+              <Field label="ยอดชำระค่าสมาชิก (บาท)" className="col-span-2">
+                <Input name="membership_amount" type="number" min={0} step="1" inputMode="numeric" value={membershipAmount} onChange={(e) => setMembershipAmount(e.target.value)} required />
+              </Field>
+            </div>
+
+            {/* Given free on top of the package; it moves the end date and costs nothing. */}
+            <div className="mt-3 rounded-lg border border-dashed border-volt/50 bg-volt/5 p-3">
+              <div className="mb-2 text-[12.5px] font-semibold text-volt">แถมเพิ่มนอกแพ็กเกจ (ไม่คิดเงิน)</div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Field label="แถมเดือน">
+                  <Input name="extra_months" type="number" min={0} max={24} step="1" inputMode="numeric" value={extraMonths} onChange={(e) => { setExtraMonths(e.target.value); setEndsTyped(""); }} placeholder="0" />
+                </Field>
+                <Field label="แถมวัน">
+                  <Input name="extra_days" type="number" min={0} max={365} step="1" inputMode="numeric" value={extraDays} onChange={(e) => { setExtraDays(e.target.value); setEndsTyped(""); }} placeholder="0" />
+                </Field>
+              </div>
+            </div>
+            {membershipLabel && endsOn && (
+              <div className="mt-2.5 text-[12.5px] text-text-lo">
+                จะบันทึกเป็น <span className="text-text-hi">{membershipLabel}</span> ใช้ได้ถึง <span className="text-text-hi">{formatDateTh(endsOn)}</span>
+              </div>
+            )}
+            {packages.length === 0 && (
+              <p className="mt-2 mb-0 text-[12.5px] text-text-faint">
+                ยังไม่มีแพ็กเกจสำเร็จรูป ใช้ตัวเลือก กำหนดเอง ได้ หรือเจ้าของสร้างแพ็กเกจที่เมนู{" "}
                 <Link href="/owner/packages" className="text-volt">
                   แพ็กเกจ
                 </Link>
               </p>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Field label="แพ็กเกจ" className="col-span-2">
-                  <Select
-                    name="package_id"
-                    value={packageId}
-                    onChange={(e) => {
-                      const next = packages.find((p) => p.id === e.target.value);
-                      setPackageId(e.target.value);
-                      setMembershipAmount(next ? String(Number(next.price)) : "");
-                      setEndsTyped("");
-                    }}
-                    required
-                  >
-                    <option value="">เลือกแพ็กเกจ</option>
-                    {packages.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({packageTerms(p)})
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="วันเริ่ม">
-                  <Input
-                    name="starts_on"
-                    type="date"
-                    value={startsOn}
-                    onChange={(e) => {
-                      setStartsOn(e.target.value);
-                      setEndsTyped("");
-                    }}
-                    required
-                  />
-                </Field>
-                <Field label="วันหมดอายุ (แก้ได้)">
-                  <Input name="ends_on" type="date" value={endsOn} onChange={(e) => setEndsTyped(e.target.value)} required />
-                </Field>
-                <Field label="ยอดชำระค่าสมาชิก (บาท)" className="col-span-2">
-                  <Input name="membership_amount" type="number" min={0} step="1" inputMode="numeric" value={membershipAmount} onChange={(e) => setMembershipAmount(e.target.value)} required />
-                </Field>
-              </div>
             )}
           </div>
         )}
@@ -338,7 +377,7 @@ function SaleForm({
               <Field label="ชั่วโมงที่ซื้อ">
                 <Input name="pt_hours" type="number" min={1} step="1" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} required />
               </Field>
-              <Field label="ชั่วโมงแถม">
+              <Field label="ชั่วโมงแถม (ฟรี)">
                 <Input name="pt_bonus" type="number" min={0} step="1" inputMode="numeric" value={bonus} onChange={(e) => setBonus(e.target.value)} placeholder="0" />
               </Field>
               <Field label="ราคาต่อชั่วโมง (บาท)">

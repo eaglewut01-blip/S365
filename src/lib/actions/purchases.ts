@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
+import { membershipSaleName } from "@/lib/labels";
 import { membershipEnd, todayBangkok } from "@/lib/dates";
 import type { Package, PaymentMethod } from "@/types/database";
 
@@ -195,17 +196,40 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
   const bonus = Math.floor(Number(field("pt_bonus") || 0));
   if (!packageId && hours < 1) return { error: "เลือกแพ็กเกจสมาชิก หรือใส่ชั่วโมง PT อย่างน้อยหนึ่งอย่าง" };
 
+  // A membership: a package, or months and days typed in ("custom"), plus
+  // anything given free on top (extra months and days, not charged).
   let pkg: Package | null = null;
+  let membershipName = "";
   const membershipAmount = Number(field("membership_amount") || 0);
   const startsOn = field("starts_on") || purchasedOn;
   let endsOn = field("ends_on");
   if (packageId) {
-    const { data } = await supabase.from("packages").select("*").eq("id", packageId).eq("kind", "membership").maybeSingle<Package>();
-    pkg = data;
-    if (!pkg) return { error: "ไม่พบแพ็กเกจสมาชิกนี้" };
+    const whole = (name: string, max: number) => {
+      const n = Number(field(name) || 0);
+      return Number.isInteger(n) && n >= 0 && n <= max ? n : NaN;
+    };
+    const extraMonths = whole("extra_months", 24);
+    const extraDays = whole("extra_days", 365);
+    if (Number.isNaN(extraMonths) || Number.isNaN(extraDays)) return { error: "จำนวนเดือนหรือวันที่แถมเพิ่มไม่ถูกต้อง" };
+    let months: number;
+    let days: number;
+    if (packageId === "custom") {
+      months = whole("custom_months", 60);
+      days = whole("custom_days", 365);
+      if (Number.isNaN(months) || Number.isNaN(days)) return { error: "จำนวนเดือนหรือวันไม่ถูกต้อง" };
+      if (months + days === 0) return { error: "ใส่จำนวนเดือนหรือจำนวนวันที่ซื้อ" };
+      membershipName = membershipSaleName(null, months, days, extraMonths, extraDays);
+    } else {
+      const { data } = await supabase.from("packages").select("*").eq("id", packageId).eq("kind", "membership").maybeSingle<Package>();
+      pkg = data;
+      if (!pkg) return { error: "ไม่พบแพ็กเกจสมาชิกนี้" };
+      months = pkg.months + pkg.bonus_months;
+      days = pkg.bonus_days;
+      membershipName = membershipSaleName(pkg.name, 0, 0, extraMonths, extraDays);
+    }
     if (!Number.isFinite(membershipAmount) || membershipAmount < 0) return { error: "ยอดชำระค่าสมาชิกไม่ถูกต้อง" };
     if (!DATE.test(startsOn) || (endsOn && !DATE.test(endsOn))) return { error: "วันเริ่มหรือวันหมดอายุไม่ถูกต้อง" };
-    endsOn = endsOn || membershipEnd(startsOn, pkg.months, pkg.bonus_months, pkg.bonus_days);
+    endsOn = endsOn || membershipEnd(startsOn, months, extraMonths, days + extraDays);
     if (endsOn < startsOn) return { error: "วันหมดอายุต้องไม่ก่อนวันเริ่ม" };
   }
 
@@ -273,14 +297,14 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
     ((await supabase.from("member_purchases").select("id", { count: "exact", head: true }).eq("member_id", memberId).eq("kind", kind)).count ?? 0) > 0;
   const base = { branch_id: staffer.branch_id, member_id: memberId, payment_method: method, sold_by: soldBy, purchased_on: purchasedOn, note, created_by: staffer.id, ...(proofPath ? { proof_path: proofPath } : {}), ...(documentPaths.length ? { document_paths: documentPaths } : {}) };
 
-  if (pkg) {
+  if (membershipName) {
     const { error } = await insertPurchase(supabase, {
-      ...base, package_id: pkg.id, kind: "membership", package_name: pkg.name, amount: membershipAmount,
+      ...base, package_id: pkg?.id ?? null, kind: "membership", package_name: membershipName, amount: membershipAmount,
       starts_on: startsOn, ends_on: endsOn, pt_sessions: 0, is_renewal: await earlier("membership"), ...split(share2Membership),
     });
     if (error) return { error: error.message, memberId, memberName };
-    await supabase.from("members").update({ plan: pkg.name, status: "active" }).eq("id", memberId);
-    lines.push(`สมาชิก ${pkg.name} ถึงวันที่ ${endsOn}`);
+    await supabase.from("members").update({ plan: membershipName, status: "active" }).eq("id", memberId);
+    lines.push(`สมาชิก ${membershipName} ถึงวันที่ ${endsOn}`);
   }
 
   if (hours >= 1) {
