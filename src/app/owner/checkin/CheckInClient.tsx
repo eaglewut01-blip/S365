@@ -37,6 +37,9 @@ export type AttemptRow = {
   member: { id: string; name: string; membership_expires_on?: string | null } | null;
 };
 
+// The desk sees the latest arrivals; the full day and the last 30 days are on the history page.
+const RECENT = 15;
+
 const ATTEMPT_LABEL = { expired: "สมาชิกหมดอายุ", frozen: "อยู่ระหว่างพักการใช้", no_package: "ไม่มีแพ็กเกจ" } as const;
 
 export function CheckInClient({
@@ -178,9 +181,16 @@ export function CheckInClient({
       )}
 
       <div className="rounded-xl border border-border bg-panel p-[18px]">
-        <h3 className="m-0 mb-3 font-heading text-sm text-text-hi">เช็คอินวันนี้</h3>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="m-0 font-heading text-sm text-text-hi">
+            เช็คอินวันนี้ {checkins.length} ครั้ง{checkins.length > RECENT ? ` · แสดง ${RECENT} คนล่าสุด` : ""}
+          </h3>
+          <Link href="/owner/checkin/history" className="text-[13px] font-semibold text-volt">
+            ดูทั้งหมด ค้นหา และย้อนหลัง 30 วัน
+          </Link>
+        </div>
         {checkins.length === 0 && <div className="text-[13px] text-text-faint">ยังไม่มีการเช็คอินวันนี้</div>}
-        {checkins.map((ci) => {
+        {checkins.slice(0, RECENT).map((ci) => {
           return (
             <div key={ci.id} className="flex items-center justify-between gap-3 border-t border-border py-2 first:border-t-0">
               <span className="text-[13.5px] text-text-hi">
@@ -218,6 +228,11 @@ export function CheckInClient({
             </div>
           );
         })}
+        {checkins.length > RECENT && (
+          <Link href="/owner/checkin/history" className="mt-2 block border-t border-border pt-2.5 text-center text-[13px] text-volt">
+            ดูอีก {checkins.length - RECENT} ครั้งของวันนี้
+          </Link>
+        )}
       </div>
     </div>
   );
