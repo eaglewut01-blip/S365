@@ -381,6 +381,7 @@ export function MemberDetailClient({
   member,
   purchases,
   sessions,
+  nextCode,
   packages,
   team,
   currentUserId,
@@ -390,6 +391,7 @@ export function MemberDetailClient({
   member: Member;
   purchases: MemberPurchase[];
   sessions: PtVisit[];
+  nextCode?: string;
   packages: Package[];
   team: TeamMember[];
   currentUserId: string;
@@ -432,7 +434,7 @@ export function MemberDetailClient({
         <input type="hidden" name="member_id" value={member.id} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[0.7fr_1.4fr_1fr_1fr_auto] sm:items-end">
           <Field label="รหัสลูกค้า">
-            <Input name="member_code" defaultValue={member.legacy_code ?? ""} placeholder="เช่น SM1500" autoCapitalize="characters" spellCheck={false} maxLength={30} />
+            <Input name="member_code" defaultValue={member.legacy_code ?? ""} placeholder={nextCode ? `ว่าง: ${nextCode}` : "เช่น SM1500"} autoCapitalize="characters" spellCheck={false} maxLength={30} />
           </Field>
           <Field label="ชื่อ-นามสกุล">
             <Input name="name" defaultValue={member.name} required />

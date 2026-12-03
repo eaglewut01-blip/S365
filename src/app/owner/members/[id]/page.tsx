@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { nextMemberCode } from "@/lib/member-code";
 import type { Member, MemberPurchase, Package, Profile } from "@/types/database";
 import { MemberDetailClient, type PtVisit } from "./MemberDetailClient";
 
@@ -29,6 +30,7 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
       packages={(packages.data ?? []) as Package[]}
       team={((team.data ?? []) as Profile[]).filter((t) => !t.counter_only)}
       currentUserId={profile.counter_only ? "" : profile.id}
+      nextCode={member.legacy_code ? "" : await nextMemberCode(supabase, branchId)}
       sessions={((sessions.data ?? []) as PtVisit[]).filter((s) => s.status === "approved")}
       isOwner={profile.role === "owner"}
       missingTables={Boolean(purchases.error)}

@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { nextMemberCode } from "@/lib/member-code";
 import type { Package, Profile } from "@/types/database";
 import { SellClient, type Customer } from "./SellClient";
 
@@ -30,6 +31,7 @@ export default async function SellPage() {
 
   return (
     <SellClient
+      nextCode={await nextMemberCode(supabase, branchId)}
       customers={customers.data}
       packages={(packages.data ?? []) as Package[]}
       team={((team.data ?? []) as Profile[]).filter((t) => !t.counter_only)}

@@ -103,6 +103,7 @@ function SaleForm({
   currentUserId,
   branchId,
   sellerLocked,
+  nextCode,
   onDone,
 }: {
   customers: Customer[];
@@ -111,6 +112,7 @@ function SaleForm({
   currentUserId: string;
   branchId: string;
   sellerLocked?: boolean;
+  nextCode?: string;
   onDone: (result: SaleResult) => void;
 }) {
   const [isNew, setIsNew] = useState(false);
@@ -236,8 +238,8 @@ function SaleForm({
 
         {isNew ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[0.7fr_1.4fr_1fr]">
-            <Field label="รหัสลูกค้า (ไม่บังคับ)">
-              <Input name="new_code" placeholder="เช่น SM1500" autoCapitalize="characters" spellCheck={false} maxLength={30} />
+            <Field label="รหัสลูกค้า (ระบบใส่เลขถัดไปให้ แก้ได้)">
+              <Input name="new_code" defaultValue={nextCode ?? ""} placeholder="เช่น SM1500" autoCapitalize="characters" spellCheck={false} maxLength={30} />
             </Field>
             <Field label="ชื่อ-นามสกุล">
               <Input name="new_name" required />
@@ -570,6 +572,7 @@ export function SellClient({
   branchId,
   missingTables,
   sellerLocked,
+  nextCode,
 }: {
   customers: Customer[];
   packages: Package[];
@@ -579,6 +582,7 @@ export function SellClient({
   missingTables: boolean;
   /** A trainer's own page: the sale is always theirs, and they have no member pages to open. */
   sellerLocked?: boolean;
+  nextCode?: string;
 }) {
   const [done, setDone] = useState<SaleResult | null>(null);
   // A new key gives the next sale an empty form.
@@ -623,7 +627,7 @@ export function SellClient({
           </div>
         </div>
       ) : (
-        <SaleForm key={round} customers={customers} packages={packages} team={team} currentUserId={currentUserId} branchId={branchId} sellerLocked={sellerLocked} onDone={setDone} />
+        <SaleForm key={round} customers={customers} packages={packages} team={team} currentUserId={currentUserId} branchId={branchId} sellerLocked={sellerLocked} nextCode={nextCode} onDone={setDone} />
       )}
     </div>
   );
