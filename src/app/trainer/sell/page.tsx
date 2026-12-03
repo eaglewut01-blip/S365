@@ -15,7 +15,7 @@ export default async function TrainerSellPage() {
 
   const [customers, packages, team] = await Promise.all([
     fetchAll<Customer>((from, to) =>
-      supabase.from("members").select("id, name, phone, membership_expires_on, pt_remaining, pt_trainer_id").eq("branch_id", branchId).neq("status", "cancelled").order("name").order("id").range(from, to)
+      supabase.from("members").select("id, name, phone, membership_expires_on, pt_remaining, pt_trainer_id, legacy_code").eq("branch_id", branchId).neq("status", "cancelled").order("name").order("id").range(from, to)
     ),
     supabase.from("packages").select("*").eq("branch_id", branchId).eq("kind", "membership").eq("active", true).order("price"),
     supabase.from("profiles").select("*").eq("branch_id", branchId).in("role", ["owner", "staff", "trainer"]).order("full_name"),

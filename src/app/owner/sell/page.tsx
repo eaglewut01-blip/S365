@@ -17,7 +17,7 @@ export default async function SellPage() {
     fetchAll<Customer>((from, to) =>
       supabase
         .from("members")
-        .select("id, name, phone, membership_expires_on, pt_remaining, pt_trainer_id")
+        .select("id, name, phone, membership_expires_on, pt_remaining, pt_trainer_id, legacy_code")
         .eq("branch_id", branchId)
         .neq("status", "cancelled")
         .order("name")

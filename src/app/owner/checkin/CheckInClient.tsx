@@ -66,7 +66,7 @@ export function CheckInClient({
 
   const matches =
     query.length > 0
-      ? members.filter((m) => m.name.toLowerCase().includes(query.toLowerCase()))
+      ? members.filter((m) => m.name.toLowerCase().includes(query.toLowerCase()) || (m.legacy_code ?? "").toLowerCase() === query.trim().toLowerCase())
       : [];
 
   return (
@@ -87,7 +87,7 @@ export function CheckInClient({
       <div className="relative mb-5">
         <Search size={16} className="absolute top-3.5 left-3 text-text-faint" />
         <Input
-          placeholder="พิมพ์ชื่อสมาชิก..."
+          placeholder="พิมพ์ชื่อหรือรหัสสมาชิก..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           disabled={pending}

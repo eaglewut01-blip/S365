@@ -46,6 +46,9 @@ export interface Member {
   line_user_id: string | null;
   pt_trainer_id: string | null;
   legacy_trainer?: string | null;
+  // The customer's code ("รหัสลูกค้า"), carried over from the previous system
+  // (e.g. SM1328) or typed in by the desk. Unique within a branch.
+  legacy_code?: string | null;
   created_at: string;
 }
 

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
-import { membershipSaleName } from "@/lib/labels";
+import { MEMBER_CODE_PATTERN, membershipSaleName, normalizeMemberCode } from "@/lib/labels";
 import { membershipEnd, todayBangkok } from "@/lib/dates";
 import type { Package, PaymentMethod } from "@/types/database";
 
@@ -265,18 +265,20 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
   } else {
     const name = field("new_name");
     const digits = field("new_phone").replace(/\D/g, "");
+    const code = normalizeMemberCode(field("new_code"));
     if (!name) return { error: "เลือกลูกค้า หรือกรอกชื่อลูกค้าใหม่" };
     if (digits && digits.length !== 10) return { error: "เบอร์โทรต้องมี 10 หลัก" };
+    if (code && !MEMBER_CODE_PATTERN.test(code)) return { error: "รหัสลูกค้าใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข ขีด ยาวไม่เกิน 30 ตัว" };
     if (digits) {
       const { data: same } = await supabase.from("members").select("name").eq("branch_id", staffer.branch_id).eq("phone", digits).limit(1);
       if (same && same.length > 0) return { error: `เบอร์นี้มีในระบบแล้วในชื่อ ${same[0].name} ให้เลือกจากลูกค้าเดิม` };
     }
     const { data: created, error } = await supabase
       .from("members")
-      .insert({ branch_id: staffer.branch_id, name, phone: digits || null, plan: "-", status: "active", joined_date: purchasedOn, visit_count: 0, billing_status: "paid", amount: 0 })
+      .insert({ branch_id: staffer.branch_id, name, phone: digits || null, ...(code ? { legacy_code: code } : {}), plan: "-", status: "active", joined_date: purchasedOn, visit_count: 0, billing_status: "paid", amount: 0 })
       .select("id")
       .single();
-    if (error) return { error: error.message };
+    if (error) return { error: error.code === "23505" ? `รหัสลูกค้า ${code} มีลูกค้าคนอื่นใช้แล้ว` : error.message };
     memberId = created.id;
     memberName = name;
   }
@@ -352,14 +354,16 @@ export async function updateMemberDetails(formData: FormData): Promise<Result> {
   const memberId = String(formData.get("member_id") || "");
   const name = String(formData.get("name") || "").trim();
   const phone = String(formData.get("phone") || "").trim();
+  const code = normalizeMemberCode(String(formData.get("member_code") || ""));
   if (!memberId || !name) return { error: "กรอกชื่อสมาชิก" };
+  if (code && !MEMBER_CODE_PATTERN.test(code)) return { error: "รหัสลูกค้าใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข ขีด ยาวไม่เกิน 30 ตัว" };
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("members")
-    .update({ name, phone: phone || null, pt_trainer_id: String(formData.get("pt_trainer_id") || "") || null })
+    .update({ name, phone: phone || null, legacy_code: code || null, pt_trainer_id: String(formData.get("pt_trainer_id") || "") || null })
     .eq("id", memberId);
-  if (error) return { error: error.message };
+  if (error) return { error: error.code === "23505" ? `รหัสลูกค้า ${code} มีลูกค้าคนอื่นใช้แล้ว` : error.message };
   refresh(memberId);
   return { success: true };
 }

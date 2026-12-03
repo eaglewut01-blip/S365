@@ -62,3 +62,9 @@ export function membershipSaleName(packageName: string | null, months: number, d
   const extra = monthsDays(extraMonths, extraDays);
   return extra ? `${base} + แถมเพิ่ม ${extra}` : base;
 }
+
+// A customer code as the desk types it: trimmed, upper case, no spaces.
+export function normalizeMemberCode(value: string): string {
+  return value.trim().toUpperCase().replace(/\s+/g, "");
+}
+export const MEMBER_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{0,29}$/;

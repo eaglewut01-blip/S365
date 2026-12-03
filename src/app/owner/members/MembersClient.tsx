@@ -193,7 +193,7 @@ export function MembersClient({ members, isOwner, canExport }: { members: Member
         (filter !== "dupes" || dupes.has(m.id)) &&
         (!plan || m.plan === plan) &&
         (!status || m.status === status) &&
-        (!text || m.name.toLowerCase().includes(text) || (m.phone ?? "").includes(text))
+        (!text || m.name.toLowerCase().includes(text) || (m.phone ?? "").includes(text) || (m.legacy_code ?? "").toLowerCase().includes(text))
     )
     .sort((a, b) => {
       // Likely duplicates sit next to each other so they can be compared.
@@ -235,7 +235,7 @@ export function MembersClient({ members, isOwner, canExport }: { members: Member
       <div className="mb-2.5 flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs">
           <Search size={15} className="absolute top-2.5 left-2.5 text-text-faint" />
-          <Input placeholder="ค้นหาชื่อหรือเบอร์โทร" value={query} onChange={(e) => reset(setQuery)(e.target.value)} className="pl-8" />
+          <Input placeholder="ค้นหาชื่อ เบอร์โทร หรือรหัสลูกค้า" value={query} onChange={(e) => reset(setQuery)(e.target.value)} className="pl-8" />
         </div>
         {FILTERS.map((f) => {
           const count = f.key === "all" ? current.length : current.filter((m) => matches(m, f.key)).length;
@@ -344,6 +344,7 @@ export function MembersClient({ members, isOwner, canExport }: { members: Member
                   <Link href={`/owner/members/${m.id}`} className="block font-body text-[13.5px] font-medium text-text-hi no-underline hover:text-volt">
                     {m.name}
                   </Link>
+                  {m.legacy_code && <div className="text-[11.5px] text-text-faint">รหัส {m.legacy_code}</div>}
                   {m.phone ? (
                     <a href={`tel:${m.phone.replace(/[^0-9+]/g, "")}`} className="text-xs text-text-lo no-underline hover:text-volt" title="กดเพื่อโทร">
                       {m.phone}

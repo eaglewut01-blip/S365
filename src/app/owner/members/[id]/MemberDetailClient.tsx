@@ -407,6 +407,7 @@ export function MemberDetailClient({
         <ArrowLeft size={13} /> สมาชิกทั้งหมด
       </Link>
       <h1 className="m-0 font-heading text-2xl font-bold text-text-hi">{member.name}</h1>
+      {member.legacy_code && <div className="mt-1 text-[13px] text-text-lo">รหัสลูกค้า {member.legacy_code}</div>}
 
       <div className="mt-4 mb-5 flex flex-wrap gap-3.5">
         <StatTile
@@ -429,7 +430,10 @@ export function MemberDetailClient({
       >
         <h2 className="m-0 mb-3 font-heading text-[15px] text-text-hi">ข้อมูลติดต่อ</h2>
         <input type="hidden" name="member_id" value={member.id} />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.4fr_1fr_1fr_auto] sm:items-end">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[0.7fr_1.4fr_1fr_1fr_auto] sm:items-end">
+          <Field label="รหัสลูกค้า">
+            <Input name="member_code" defaultValue={member.legacy_code ?? ""} placeholder="เช่น SM1500" autoCapitalize="characters" spellCheck={false} maxLength={30} />
+          </Field>
           <Field label="ชื่อ-นามสกุล">
             <Input name="name" defaultValue={member.name} required />
           </Field>

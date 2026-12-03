@@ -20,6 +20,7 @@ export type Customer = {
   membership_expires_on: string | null;
   pt_remaining: number;
   pt_trainer_id: string | null;
+  legacy_code?: string | null;
 };
 type TeamMember = Pick<Profile, "id" | "full_name" | "role">;
 const MAX_DOCUMENTS = 12;
@@ -171,7 +172,9 @@ function SaleForm({
   const matches =
     text.length < 2
       ? []
-      : customers.filter((c) => c.name.toLowerCase().includes(text) || (digits.length >= 3 && (c.phone ?? "").replace(/\D/g, "").includes(digits))).slice(0, 8);
+      : customers
+          .filter((c) => c.name.toLowerCase().includes(text) || (c.legacy_code ?? "").toLowerCase() === text || (digits.length >= 3 && (c.phone ?? "").replace(/\D/g, "").includes(digits)))
+          .slice(0, 8);
 
   const pkg = packages.find((p) => p.id === packageId);
   const isCustom = packageId === "custom";
@@ -232,7 +235,10 @@ function SaleForm({
         </div>
 
         {isNew ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[0.7fr_1.4fr_1fr]">
+            <Field label="รหัสลูกค้า (ไม่บังคับ)">
+              <Input name="new_code" placeholder="เช่น SM1500" autoCapitalize="characters" spellCheck={false} maxLength={30} />
+            </Field>
             <Field label="ชื่อ-นามสกุล">
               <Input name="new_name" required />
             </Field>
@@ -246,6 +252,7 @@ function SaleForm({
             <div>
               <div className="text-[14.5px] font-semibold text-text-hi">{customer.name}</div>
               <div className="text-xs text-text-lo">
+                {customer.legacy_code ? `รหัส ${customer.legacy_code} · ` : ""}
                 {customer.phone ?? "ไม่มีเบอร์โทร"} · {expiryLabel(customer.membership_expires_on)} · PT เหลือ {customer.pt_remaining} ชั่วโมง
               </div>
             </div>
@@ -256,7 +263,7 @@ function SaleForm({
         ) : (
           <div className="relative max-w-md">
             <Search size={15} className="absolute top-2.5 left-2.5 text-text-faint" />
-            <Input placeholder="พิมพ์ชื่อหรือเบอร์โทรลูกค้า" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" aria-label="ค้นหาลูกค้า" />
+            <Input placeholder="พิมพ์ชื่อ เบอร์โทร หรือรหัสลูกค้า" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" aria-label="ค้นหาลูกค้า" />
             {text.length >= 2 && (
               <div className="mt-1.5 overflow-hidden rounded-[10px] border border-border-strong bg-panel-raised">
                 {matches.map((c) => (
@@ -266,7 +273,10 @@ function SaleForm({
                     onClick={() => pick(c)}
                     className="flex w-full cursor-pointer items-center justify-between gap-3 border-x-0 border-t border-b-0 border-border bg-transparent px-3.5 py-2.5 text-left text-sm text-text-hi first:border-t-0 hover:text-volt"
                   >
-                    <span>{c.name}</span>
+                    <span>
+                      {c.name}
+                      {c.legacy_code && <span className="ml-2 text-[12px] text-text-faint">{c.legacy_code}</span>}
+                    </span>
                     <span className="text-[12.5px] text-text-faint">{c.phone ?? "ไม่มีเบอร์โทร"}</span>
                   </button>
                 ))}
