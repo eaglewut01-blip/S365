@@ -29,7 +29,8 @@ export function navLinks(content: SiteContent) {
 // solid as the page scrolls (see .site-nav in globals.css). On other pages it
 // is solid from the start. `path` is the current page without the language
 // prefix ("" for home), used for the language switch and to mark the current link.
-export function SiteNav({ content, path = "" }: { content: SiteContent; path?: string }) {
+// `strip`: a thin gold line of key facts above the menu (the trial home page layout).
+export function SiteNav({ content, path = "", strip }: { content: SiteContent; path?: string; strip?: { full: string; short: string } }) {
   const { ui, locale } = content;
   const onHome = path === "";
   const home = localePaths[locale];
@@ -42,6 +43,12 @@ export function SiteNav({ content, path = "" }: { content: SiteContent; path?: s
 
   return (
     <header className={clsx("fixed inset-x-0 top-0 z-50", onHome ? "site-nav" : "site-nav-solid")}>
+      {strip && (
+        <div className="bg-volt px-5 py-[7px] text-center text-[13.5px] font-medium text-volt-ink md:text-[14.5px]">
+          <span className="md:hidden">{strip.short}</span>
+          <span className="hidden md:inline">{strip.full}</span>
+        </div>
+      )}
       <div className="mx-auto flex h-[76px] max-w-[1240px] items-center justify-between gap-3 px-5 md:h-[88px] md:gap-4 md:px-8">
         <a href={onHome ? "#top" : home} aria-label={onHome ? ui.backToTop : ui.home}>
           <Wordmark className="text-[13px] md:text-base" />

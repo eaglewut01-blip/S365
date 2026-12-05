@@ -3,6 +3,7 @@ import { getSiteContent } from "@/lib/site-content";
 import { kanit } from "./fonts";
 import { SiteNav } from "./SiteNav";
 import { Hero } from "./Hero";
+import { ZoneCards } from "./ZoneCards";
 import { Ticker } from "./Ticker";
 import { Gym } from "./Gym";
 import { Trainers } from "./Trainers";
@@ -16,17 +17,24 @@ import { SiteFooter } from "./SiteFooter";
 import { MobileCtaBar } from "./MobileCtaBar";
 
 // The whole public page, shared by the Thai route (/) and the English route (/en).
-export async function HomePage({ locale }: { locale: Locale }) {
+// `layout="mix"` is the trial layout shown only at /preview/home: a gold line
+// of key facts above the menu and the four zones as cards under the hero.
+export async function HomePage({ locale, layout = "current" }: { locale: Locale; layout?: "current" | "mix" }) {
   const content = await getSiteContent(locale);
+  const mix = layout === "mix";
+  const strip = mix
+    ? { full: [...content.tickerItems.slice(0, 3), content.t["location.transit"]].filter(Boolean).join(" · "), short: content.t["location.transit"] || content.tickerItems[0] }
+    : undefined;
 
   return (
     <div id="top" lang={content.ui.htmlLang} className={`${kanit.variable} font-thai`}>
-      <SiteNav content={content} />
+      <SiteNav content={content} strip={strip} />
       <main>
-        <Hero content={content} />
+        <Hero content={content} compact={mix} />
+        {mix && <ZoneCards content={content} />}
         <Ticker items={content.tickerItems} />
         <Trainers content={content} />
-        <Gym content={content} />
+        <Gym content={content} showZones={!mix} />
         <Results content={content} />
         <VideosSection content={content} />
         <Community content={content} />

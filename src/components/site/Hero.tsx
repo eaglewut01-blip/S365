@@ -2,10 +2,18 @@ import type { SiteContent } from "@/lib/site-content";
 import { Container, CtaLink } from "./primitives";
 import { SiteImage } from "./SiteImage";
 
-export function Hero({ content }: { content: SiteContent }) {
+// `compact`: a shorter hero on wider screens, so the zone cards under it show
+// on the first screen (the trial home page layout).
+export function Hero({ content, compact = false }: { content: SiteContent; compact?: boolean }) {
   const { t, ui, contact } = content;
   return (
-    <section className="relative isolate flex min-h-[700px] flex-col justify-end overflow-hidden md:h-[860px] md:max-h-[100svh] md:min-h-[660px]">
+    <section
+      className={
+        compact
+          ? "relative isolate flex min-h-[700px] flex-col justify-end overflow-hidden md:h-[calc(100svh-200px)] md:max-h-[760px] md:min-h-[600px]"
+          : "relative isolate flex min-h-[700px] flex-col justify-end overflow-hidden md:h-[860px] md:max-h-[100svh] md:min-h-[660px]"
+      }
+    >
       <SiteImage
         photo={content.photos.hero}
         fill

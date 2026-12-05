@@ -4,7 +4,8 @@ import { Classes } from "./Classes";
 import { SiteImage } from "./SiteImage";
 import { localizedPath } from "./SiteNav";
 
-export function Gym({ content }: { content: SiteContent }) {
+// `showZones={false}`: the four zones are already shown as cards under the hero.
+export function Gym({ content, showZones = true }: { content: SiteContent; showZones?: boolean }) {
   return (
     <section id="gym" className="scroll-mt-20 bg-[#111112] py-16 md:py-24">
       <Container>
@@ -15,6 +16,7 @@ export function Gym({ content }: { content: SiteContent }) {
           {content.t["gym.desc"]}
         </SectionHeader>
 
+        {showZones && (
         <ul className="mt-9 grid gap-2.5 sm:grid-cols-2 md:gap-3.5 lg:grid-cols-4">
           {content.zones.map((zone, i) => (
             <li key={zone.label} className="relative isolate h-[300px] overflow-hidden rounded-[3px] lg:h-[420px]">
@@ -36,6 +38,7 @@ export function Gym({ content }: { content: SiteContent }) {
             </li>
           ))}
         </ul>
+        )}
 
         <Classes content={content} />
       </Container>
