@@ -2,6 +2,7 @@ import type { StaticImageData } from "next/image";
 
 import heroLoma from "@/assets/site/hero/hero-loma.jpg";
 import wallWide from "@/assets/site/hero/wall-wide.jpg";
+import storefrontDusk from "@/assets/site/hero/storefront.jpg";
 
 import aun from "@/assets/site/trainers/aun.jpg";
 import boy from "@/assets/site/trainers/boy.jpg";
@@ -58,6 +59,13 @@ export const hero: Photo = {
 export const wall: Photo = {
   src: wallWide,
   alt: "โซนเครื่องเวทของ S365 Fitness กับผนังตัวเลข 0123465789 ที่เลข 3 6 5 เป็นสีเหลือง",
+};
+
+// The front of the building at dusk (retouched: lamp post and wires removed).
+export const storefront: Photo = {
+  src: storefrontDusk,
+  alt: "หน้าร้าน S365 Fitness ยามเย็น ป้ายโลโก้บนอาคารและลานจอดรถด้านหน้า",
+  position: "62% 70%",
 };
 
 export const trainers: (Photo & { name: string })[] = [

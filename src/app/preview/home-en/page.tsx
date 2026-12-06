@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default function PreviewHomeEn() {
-  return <HomePage locale="en" layout="mix" />;
+  return <HomePage locale="en" layout="centered" />;
 }

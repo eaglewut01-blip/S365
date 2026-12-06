@@ -15,12 +15,26 @@ import { Contact } from "./Contact";
 import { ArticlesSection, VideosSection } from "./pages/ContentPages";
 import { SiteFooter } from "./SiteFooter";
 import { MobileCtaBar } from "./MobileCtaBar";
+import { HomeCentered } from "./HomeCentered";
 
 // The whole public page, shared by the Thai route (/) and the English route (/en).
-// `layout="mix"` is the trial layout shown only at /preview/home: a gold line
-// of key facts above the menu and the four zones as cards under the hero.
-export async function HomePage({ locale, layout = "current" }: { locale: Locale; layout?: "current" | "mix" }) {
+// `layout="mix"`: an earlier trial (a gold line of key facts above the menu and
+// the four zones as cards under the hero). `layout="centered"`: the design the
+// owner picked on 6 Dec 2026, shown at /preview/home until it replaces this page.
+export async function HomePage({ locale, layout = "current" }: { locale: Locale; layout?: "current" | "mix" | "centered" }) {
   const content = await getSiteContent(locale);
+  if (layout === "centered") {
+    return (
+      <div id="top" lang={content.ui.htmlLang} className={`${kanit.variable} font-thai`}>
+        <SiteNav content={content} />
+        <main>
+          <HomeCentered content={content} />
+        </main>
+        <SiteFooter />
+        <MobileCtaBar content={content} />
+      </div>
+    );
+  }
   const mix = layout === "mix";
   const strip = mix
     ? { full: [...content.tickerItems.slice(0, 3), content.t["location.transit"]].filter(Boolean).join(" · "), short: content.t["location.transit"] || content.tickerItems[0] }
