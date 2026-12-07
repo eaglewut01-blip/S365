@@ -8,7 +8,7 @@ import { Choice, Field, Panel, inputClass } from "./form";
 
 // Asia-Pacific BMI cut-offs (WHO Western Pacific Region, 2000), the scale
 // commonly used in Thailand. Overweight starts at 23 instead of 25.
-const RANGES = [
+export const RANGES = [
   { key: "under", max: 18.5, th: "น้ำหนักน้อยกว่าเกณฑ์", en: "Underweight", tone: "text-[#7fb7ff]" },
   { key: "normal", max: 23, th: "น้ำหนักปกติ", en: "Normal weight", tone: "text-mint" },
   { key: "over", max: 25, th: "น้ำหนักเกิน", en: "Overweight", tone: "text-volt" },

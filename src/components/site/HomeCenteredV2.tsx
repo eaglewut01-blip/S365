@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import clsx from "clsx";
+import { ArrowRight, CalendarCheck, Flame, Gauge, PersonStanding, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { SiteContent, SitePhoto } from "@/lib/site-content";
 import { gymJsonLd } from "@/lib/site-jsonld";
@@ -11,6 +12,7 @@ import { CtaLink } from "./primitives";
 import { SiteImage } from "./SiteImage";
 import { localizedPath } from "./SiteNav";
 import { Ticker } from "./Ticker";
+import { BmiQuick } from "./tools/BmiQuick";
 
 // Second trial of the centred home page (design H), after comparing it with
 // other gyms' home pages on 7 Dec 2026. What changed from HomeCentered:
@@ -105,6 +107,15 @@ const copy = {
     address: "Address",
     gettingHere: "Getting here",
   },
+};
+
+// An icon for each tool card, by the tool's id in content/tools.ts.
+const TOOL_ICONS: Record<string, LucideIcon> = {
+  bmi: Gauge,
+  workout: CalendarCheck,
+  warmup: Flame,
+  crowd: Users,
+  stretch: PersonStanding,
 };
 
 // A custom property for the motion styles: which slide this is, or where an element comes in the hero's opening order.
@@ -214,6 +225,9 @@ export function HomeCenteredV2({ content }: { content: SiteContent }) {
   // A repeat of a photo carries no description, so screen readers meet each photo once.
   const silent = (photo: SitePhoto, copy: boolean): SitePhoto => (copy ? { ...photo, alt: "" } : photo);
   const toolList = tools.filter((tool) => tool.ready !== false);
+  // The BMI calculator is used right on the page; the other tools are cards that link to their pages.
+  const bmiTool = toolList.find((tool) => tool.id === "bmi");
+  const toolCards = toolList.filter((tool) => tool !== bmiTool);
 
   const trainerLine = t["trainers.desc"].replaceAll("{count}", String(photos.trainers.length));
   const facts = [
@@ -412,35 +426,47 @@ export function HomeCenteredV2({ content }: { content: SiteContent }) {
               <h2 className="mt-1 text-[clamp(1.6rem,5.5vw,2.5rem)] font-bold leading-[1.2] text-text-hi">{ui.toolsTitle}</h2>
               <p className="mt-2 text-[15.5px] font-light text-[#cfcdc5] md:text-[16.5px]">{ui.toolsDesc}</p>
             </div>
-            <ul
-              data-stagger
-              className={clsx(
-                "mt-7 grid grid-cols-2 gap-2 md:gap-3.5",
-                toolList.length === 4 ? "lg:grid-cols-4" : toolList.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-3"
+            {/* The BMI calculator works right here; the other tools are cards beside it (under it on a phone). */}
+            <div className={clsx("mt-7 grid gap-2 md:gap-3.5", bmiTool && "lg:grid-cols-[1.05fr_1fr]")}>
+              {bmiTool && (
+                <div data-reveal>
+                  <BmiQuick locale={locale} lineId={contact.lineId} lineHref={contact.lineHref} fullHref={localizedPath(locale, bmiTool.path)} />
+                </div>
               )}
-            >
-              {toolList.map((tool, i) => (
-                // An odd card out takes the full row on phones.
-                <li key={tool.id} data-stagger-item className={clsx(toolList.length % 2 === 1 && i === toolList.length - 1 && "col-span-2 lg:col-span-1")}>
-                  <Link
-                    href={localizedPath(locale, tool.path)}
-                    className="group flex h-full flex-col rounded-[4px] border border-white/[0.09] bg-panel p-4 no-underline transition-colors duration-300 hover:border-volt md:p-5"
-                  >
-                    <span className="font-heading text-[13px] tracking-[0.22em] text-volt md:text-[14px]">{tool.tag}</span>
-                    <h3 className="mt-1 text-[1.05rem] font-semibold leading-snug text-text-hi md:text-[1.2rem]">{tool.title[locale]}</h3>
-                    <span className="mt-1.5 block text-[13px] font-light leading-relaxed text-text-lo md:text-[14.5px]">{tool.desc[locale]}</span>
-                    <span aria-hidden className="mt-auto block pt-4">
-                      <svg
-                        viewBox="0 0 24 24"
-                        className="size-5 fill-none stroke-volt stroke-2 transition-transform duration-300 group-hover:translate-x-1.5 motion-reduce:transition-none"
+              {/* Phones: one card to a row, icon beside the text, so Thai titles are not broken mid-word. Wider screens: two to a row, icon on top. */}
+              <ul data-stagger className={clsx("grid gap-2 sm:grid-cols-2 md:gap-3.5", !bmiTool && "lg:grid-cols-3")}>
+                {toolCards.map((tool, i) => {
+                  const Icon = TOOL_ICONS[tool.id] ?? ArrowRight;
+                  return (
+                    // An odd card out takes the full row.
+                    <li key={tool.id} data-stagger-item className={clsx(bmiTool && toolCards.length % 2 === 1 && i === toolCards.length - 1 && "sm:col-span-2")}>
+                      <Link
+                        href={localizedPath(locale, tool.path)}
+                        className="group flex h-full items-center gap-4 rounded-[4px] border border-white/[0.09] bg-panel p-4 no-underline transition duration-300 hover:-translate-y-1 hover:border-volt motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-col sm:items-stretch sm:gap-0 md:p-6"
                       >
-                        <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                        <span className="flex shrink-0 items-center justify-between gap-3">
+                          <span
+                            aria-hidden
+                            className="grid size-11 place-items-center rounded-full bg-volt/[0.12] text-volt transition-colors duration-300 group-hover:bg-volt group-hover:text-volt-ink"
+                          >
+                            <Icon className="size-[22px]" strokeWidth={1.8} />
+                          </span>
+                          <span className="hidden font-heading text-[14px] tracking-[0.22em] text-volt sm:block">{tool.tag}</span>
+                        </span>
+                        <div className="min-w-0 flex-1 sm:mt-4 sm:flex-none">
+                          <span className="block font-heading text-[12.5px] tracking-[0.22em] text-volt sm:hidden">{tool.tag}</span>
+                          <h3 className="text-[1.1rem] font-semibold leading-snug text-text-hi md:text-[1.25rem]">{tool.title[locale]}</h3>
+                          <span className="mt-1 block text-[13.5px] font-light leading-relaxed text-text-lo sm:mt-1.5 md:text-[14.5px]">{tool.desc[locale]}</span>
+                        </div>
+                        <span aria-hidden className="block shrink-0 text-volt sm:mt-auto sm:pt-4">
+                          <ArrowRight className="size-5 transition-transform duration-300 group-hover:translate-x-1.5 motion-reduce:transition-none" strokeWidth={2} />
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </div>
         )}
       </section>
