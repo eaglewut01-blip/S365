@@ -307,7 +307,8 @@ function PurchaseRow({ purchase, memberId, sellerName, isOwner }: { purchase: Me
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <div className="min-w-[150px] flex-1">
           <div className="font-body text-[13.5px] font-medium text-text-hi">
-            {purchase.package_name} <span className="ml-1 text-xs font-normal text-text-faint">{purchase.is_renewal ? "ซื้อซ้ำ" : "ซื้อครั้งแรก"}</span>
+            {purchase.package_name}{" "}
+            {purchase.kind !== "product" && <span className="ml-1 text-xs font-normal text-text-faint">{purchase.is_renewal ? "ซื้อซ้ำ" : "ซื้อครั้งแรก"}</span>}
           </div>
           <div className="text-xs text-text-faint">
             ซื้อ {formatDateTh(purchase.purchased_on)} · {PAYMENT_LABEL[purchase.payment_method]}
@@ -317,7 +318,9 @@ function PurchaseRow({ purchase, memberId, sellerName, isOwner }: { purchase: Me
         <div className="text-[13px] text-text-lo">
           {purchase.kind === "membership"
             ? `${formatDateTh(purchase.starts_on)} ถึง ${formatDateTh(purchase.ends_on)}`
-            : `${purchase.pt_sessions} ชั่วโมง`}
+            : purchase.kind === "product"
+              ? "สินค้า"
+              : `${purchase.pt_sessions} ชั่วโมง`}
         </div>
         <div className="font-body text-[13.5px] font-semibold text-text-hi">{formatBaht(Number(purchase.amount))}</div>
         <div className="flex gap-3 text-[12.5px]">

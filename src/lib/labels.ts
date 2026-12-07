@@ -63,6 +63,18 @@ export function membershipSaleName(packageName: string | null, months: number, d
   return extra ? `${base} + แถมเพิ่ม ${extra}` : base;
 }
 
+// Goods sold at the counter next to memberships and PT. There is no list
+// price: the seller types what was paid on each sale.
+export const SALE_GOODS = [
+  { id: "whey", label: "เวย์โปรตีน", detailLabel: "ขนาดและรส (ไม่บังคับ)", detailHint: "เช่น 2 ปอนด์ วานิลลา" },
+  { id: "shirt", label: "เสื้อยิม", detailLabel: "ไซซ์และสี (ไม่บังคับ)", detailHint: "เช่น L สีดำ" },
+] as const;
+
+// The name a goods sale is saved under: "เวย์โปรตีน 2 ปอนด์ วานิลลา x2".
+export function goodsSaleName(label: string, detail: string, quantity: number): string {
+  return [label, detail.trim(), quantity > 1 ? `x${quantity}` : ""].filter(Boolean).join(" ");
+}
+
 // A customer code as the desk types it: trimmed, upper case, no spaces.
 export function normalizeMemberCode(value: string): string {
   return value.trim().toUpperCase().replace(/\s+/g, "");

@@ -8,13 +8,13 @@ import { SaleFiles } from "@/components/ProofLink";
 import { formatDateTh } from "@/lib/dates";
 import { formatBaht } from "@/lib/format";
 import { PAYMENT_LABEL } from "@/lib/labels";
-import type { PaymentMethod } from "@/types/database";
+import type { PaymentMethod, PurchaseKind } from "@/types/database";
 
 export type SaleRow = {
   id: string;
   memberId: string;
   memberName: string;
-  kind: "membership" | "pt";
+  kind: PurchaseKind;
   isRenewal: boolean;
   packageName: string;
   amount: number;
@@ -30,6 +30,7 @@ export type SaleRow = {
 };
 
 const NONE = "ไม่ระบุ";
+const KIND_LABEL: Record<PurchaseKind, string> = { membership: "สมาชิก", pt: "PT", product: "สินค้า" };
 const sum = (rows: SaleRow[]) => rows.reduce((total, s) => total + s.amount, 0);
 // A shared sale counts for both sellers, each with their own part of the amount.
 const credits = (rows: SaleRow[]): SaleRow[] =>
@@ -82,7 +83,7 @@ function Summary({ title, nameLabel, rows, by }: { title: string; nameLabel: str
 // One month of sales with filters: what was sold, new or repeat, who sold it
 // and who trains. The two summaries and the list all follow the filters.
 export function SalesTable({ sales }: { sales: SaleRow[] }) {
-  const [kind, setKind] = useState<"" | "membership" | "pt">("");
+  const [kind, setKind] = useState<"" | PurchaseKind>("");
   const [renewal, setRenewal] = useState<"" | "new" | "repeat">("");
   const [seller, setSeller] = useState("");
   const [trainer, setTrainer] = useState("");
@@ -100,6 +101,8 @@ export function SalesTable({ sales }: { sales: SaleRow[] }) {
   const memberships = credited.filter((s) => s.kind === "membership");
   const pt = shown.filter((s) => s.kind === "pt");
   const ptCredited = credited.filter((s) => s.kind === "pt");
+  const goods = credited.filter((s) => s.kind === "product");
+  const goodsSales = shown.filter((s) => s.kind === "product").length;
   const tile = "min-w-[150px] flex-1 rounded-xl border border-border bg-panel px-[18px] py-4";
   const filtered = Boolean(kind || renewal || seller || trainer);
 
@@ -111,6 +114,7 @@ export function SalesTable({ sales }: { sales: SaleRow[] }) {
           <option value="">ทุกประเภท</option>
           <option value="membership">สมาชิกรายเดือน</option>
           <option value="pt">PT</option>
+          <option value="product">สินค้า (เวย์ เสื้อ)</option>
         </Select>
         <Select value={renewal} onChange={(e) => setRenewal(e.target.value as typeof renewal)} aria-label="กรองใหม่หรือซื้อซ้ำ" className="!w-auto py-1.5 text-[12.5px]">
           <option value="">ใหม่และซื้อซ้ำ</option>
@@ -170,6 +174,13 @@ export function SalesTable({ sales }: { sales: SaleRow[] }) {
             {formatBaht(sum(ptCredited))} · ใหม่ {people(ptCredited.filter((s) => !s.isRenewal))} คน · ซื้อซ้ำ {people(ptCredited.filter((s) => s.isRenewal))} คน
           </div>
         </div>
+        <div className={tile}>
+          <div className="mb-2 text-[12.5px] text-text-lo">สินค้า (เวย์ เสื้อ)</div>
+          <div className="font-heading text-[28px] leading-none font-bold text-text-hi">{formatBaht(sum(goods))}</div>
+          <div className="mt-1.5 text-xs text-text-faint">
+            {goodsSales} รายการ · ลูกค้า {people(goods)} คน
+          </div>
+        </div>
       </div>
 
       <div className="mb-6 flex flex-col gap-5 min-[1700px]:flex-row">
@@ -198,8 +209,9 @@ export function SalesTable({ sales }: { sales: SaleRow[] }) {
                 </td>
                 <td className="px-4 py-3">{s.packageName}</td>
                 <td className="px-4 py-3">
-                  <Badge tone={s.kind === "pt" ? "due" : "active"}>
-                    {s.kind === "pt" ? "PT" : "สมาชิก"} {s.isRenewal ? "ซื้อซ้ำ" : "ใหม่"}
+                  <Badge tone={s.kind === "pt" ? "due" : s.kind === "product" ? "neutral" : "active"}>
+                    {KIND_LABEL[s.kind]}
+                    {s.kind === "product" ? "" : s.isRenewal ? " ซื้อซ้ำ" : " ใหม่"}
                   </Badge>
                 </td>
                 <td className="px-4 py-3 text-text-hi">

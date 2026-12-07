@@ -9,7 +9,7 @@ import { Input, Select } from "@/components/ui/Input";
 import { recordSale, type SaleResult } from "@/lib/actions/purchases";
 import { expiryLabel, formatDateTh, membershipEnd, suggestedStart, todayBangkok } from "@/lib/dates";
 import { formatBaht } from "@/lib/format";
-import { PAYMENT_LABEL, membershipSaleName, packageTerms } from "@/lib/labels";
+import { PAYMENT_LABEL, SALE_GOODS, membershipSaleName, packageTerms } from "@/lib/labels";
 import { uploadPaymentProof } from "@/lib/payment-proof";
 import type { Package, Profile } from "@/types/database";
 
@@ -120,6 +120,9 @@ function SaleForm({
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [sellMembership, setSellMembership] = useState(false);
   const [sellPt, setSellPt] = useState(false);
+  // Goods from the counter that are part of this sale, and what was paid for each.
+  const [sellGoods, setSellGoods] = useState<string[]>([]);
+  const [goodsAmount, setGoodsAmount] = useState<Record<string, string>>({});
   const [packageId, setPackageId] = useState("");
   const [startsOn, setStartsOn] = useState(todayBangkok());
   const [endsTyped, setEndsTyped] = useState("");
@@ -189,7 +192,9 @@ function SaleForm({
   const h = Math.max(0, Math.floor(Number(hours) || 0));
   const free = Math.max(0, Math.floor(Number(bonus) || 0));
   const ptAmount = ptTyped || (h > 0 && Number(perHour) > 0 ? String(Math.round(h * Number(perHour))) : "");
-  const total = (sellMembership ? Number(membershipAmount) || 0 : 0) + (sellPt ? Number(ptAmount) || 0 : 0);
+  const goodsTotal = sellGoods.reduce((sum, id) => sum + (Number(goodsAmount[id]) || 0), 0);
+  const total = (sellMembership ? Number(membershipAmount) || 0 : 0) + (sellPt ? Number(ptAmount) || 0 : 0) + goodsTotal;
+  const nothingPicked = !sellMembership && !sellPt && sellGoods.length === 0;
   const trainers = team.filter((t) => t.role === "trainer");
   // Shared sale: the second seller's part starts at half and can be changed.
   const share2 = share2Typed || (seller2 && total > 0 ? String(Math.round(total / 2)) : "");
@@ -289,7 +294,7 @@ function SaleForm({
         )}
       </Step>
 
-      <Step n={2} title="ขายอะไร (เลือกได้ทั้งสองอย่าง)">
+      <Step n={2} title="ขายอะไร (เลือกได้หลายอย่าง)">
         <div className="mb-3 flex flex-wrap gap-2">
           <button type="button" aria-pressed={sellMembership} onClick={() => setSellMembership((v) => !v)} className={toggleClass(sellMembership)}>
             สมาชิกรายเดือน
@@ -297,147 +302,190 @@ function SaleForm({
           <button type="button" aria-pressed={sellPt} onClick={() => setSellPt((v) => !v)} className={toggleClass(sellPt)}>
             PT เทรนเนอร์ (ขายเป็นชั่วโมง)
           </button>
+          {SALE_GOODS.map((item) => {
+            const picked = sellGoods.includes(item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={picked}
+                onClick={() => setSellGoods((list) => (picked ? list.filter((id) => id !== item.id) : [...list, item.id]))}
+                className={toggleClass(picked)}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
 
-        {sellMembership && (
-          <div className="mb-3 rounded-lg border border-border p-3.5">
-            <div className="mb-2.5 text-[13px] font-semibold text-text-hi">สมาชิกรายเดือน</div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Field label="แพ็กเกจ" className="col-span-2">
-                <Select
-                  name="package_id"
-                  value={packageId}
-                  onChange={(e) => {
-                    const next = packages.find((p) => p.id === e.target.value);
-                    setPackageId(e.target.value);
-                    if (e.target.value !== "custom") setMembershipAmount(next ? String(Number(next.price)) : "");
-                    setEndsTyped("");
-                  }}
-                  required
-                >
-                  <option value="">เลือกแพ็กเกจ</option>
-                  {packages.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({packageTerms(p)})
-                    </option>
-                  ))}
-                  <option value="custom">กำหนดเอง (ใส่จำนวนเดือนและวันเอง)</option>
-                </Select>
-              </Field>
-              <Field label="วันเริ่ม">
-                <Input
-                  name="starts_on"
-                  type="date"
-                  value={startsOn}
-                  onChange={(e) => {
-                    setStartsOn(e.target.value);
-                    setEndsTyped("");
-                  }}
-                  required
-                />
-              </Field>
-              <Field label="วันหมดอายุ (แก้ได้)">
-                <Input name="ends_on" type="date" value={endsOn} onChange={(e) => setEndsTyped(e.target.value)} required />
-              </Field>
-              {isCustom && (
-                <>
-                  <Field label="จำนวนเดือนที่ซื้อ">
-                    <Input name="custom_months" type="number" min={0} max={60} step="1" inputMode="numeric" value={customMonths} onChange={(e) => { setCustomMonths(e.target.value); setEndsTyped(""); }} placeholder="0" />
-                  </Field>
-                  <Field label="จำนวนวันที่ซื้อ">
-                    <Input name="custom_days" type="number" min={0} max={365} step="1" inputMode="numeric" value={customDays} onChange={(e) => { setCustomDays(e.target.value); setEndsTyped(""); }} placeholder="0" />
-                  </Field>
-                </>
-              )}
-              <Field label="ยอดชำระค่าสมาชิก (บาท)" className="col-span-2">
-                <Input name="membership_amount" type="number" min={0} step="1" inputMode="numeric" value={membershipAmount} onChange={(e) => setMembershipAmount(e.target.value)} required />
-              </Field>
-            </div>
-
-            {/* Given free on top of the package; it moves the end date and costs nothing. */}
-            <div className="mt-3 rounded-lg border border-dashed border-volt/50 bg-volt/5 p-3">
-              <div className="mb-2 text-[12.5px] font-semibold text-volt">แถมเพิ่มนอกแพ็กเกจ (ไม่คิดเงิน)</div>
+        <div className="flex flex-col gap-3">
+          {sellMembership && (
+            <div className="rounded-lg border border-border p-3.5">
+              <div className="mb-2.5 text-[13px] font-semibold text-text-hi">สมาชิกรายเดือน</div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Field label="แถมเดือน">
-                  <Input name="extra_months" type="number" min={0} max={24} step="1" inputMode="numeric" value={extraMonths} onChange={(e) => { setExtraMonths(e.target.value); setEndsTyped(""); }} placeholder="0" />
+                <Field label="แพ็กเกจ" className="col-span-2">
+                  <Select
+                    name="package_id"
+                    value={packageId}
+                    onChange={(e) => {
+                      const next = packages.find((p) => p.id === e.target.value);
+                      setPackageId(e.target.value);
+                      if (e.target.value !== "custom") setMembershipAmount(next ? String(Number(next.price)) : "");
+                      setEndsTyped("");
+                    }}
+                    required
+                  >
+                    <option value="">เลือกแพ็กเกจ</option>
+                    {packages.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({packageTerms(p)})
+                      </option>
+                    ))}
+                    <option value="custom">กำหนดเอง (ใส่จำนวนเดือนและวันเอง)</option>
+                  </Select>
                 </Field>
-                <Field label="แถมวัน">
-                  <Input name="extra_days" type="number" min={0} max={365} step="1" inputMode="numeric" value={extraDays} onChange={(e) => { setExtraDays(e.target.value); setEndsTyped(""); }} placeholder="0" />
+                <Field label="วันเริ่ม">
+                  <Input
+                    name="starts_on"
+                    type="date"
+                    value={startsOn}
+                    onChange={(e) => {
+                      setStartsOn(e.target.value);
+                      setEndsTyped("");
+                    }}
+                    required
+                  />
+                </Field>
+                <Field label="วันหมดอายุ (แก้ได้)">
+                  <Input name="ends_on" type="date" value={endsOn} onChange={(e) => setEndsTyped(e.target.value)} required />
+                </Field>
+                {isCustom && (
+                  <>
+                    <Field label="จำนวนเดือนที่ซื้อ">
+                      <Input name="custom_months" type="number" min={0} max={60} step="1" inputMode="numeric" value={customMonths} onChange={(e) => { setCustomMonths(e.target.value); setEndsTyped(""); }} placeholder="0" />
+                    </Field>
+                    <Field label="จำนวนวันที่ซื้อ">
+                      <Input name="custom_days" type="number" min={0} max={365} step="1" inputMode="numeric" value={customDays} onChange={(e) => { setCustomDays(e.target.value); setEndsTyped(""); }} placeholder="0" />
+                    </Field>
+                  </>
+                )}
+                <Field label="ยอดชำระค่าสมาชิก (บาท)" className="col-span-2">
+                  <Input name="membership_amount" type="number" min={0} step="1" inputMode="numeric" value={membershipAmount} onChange={(e) => setMembershipAmount(e.target.value)} required />
+                </Field>
+              </div>
+
+              {/* Given free on top of the package; it moves the end date and costs nothing. */}
+              <div className="mt-3 rounded-lg border border-dashed border-volt/50 bg-volt/5 p-3">
+                <div className="mb-2 text-[12.5px] font-semibold text-volt">แถมเพิ่มนอกแพ็กเกจ (ไม่คิดเงิน)</div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Field label="แถมเดือน">
+                    <Input name="extra_months" type="number" min={0} max={24} step="1" inputMode="numeric" value={extraMonths} onChange={(e) => { setExtraMonths(e.target.value); setEndsTyped(""); }} placeholder="0" />
+                  </Field>
+                  <Field label="แถมวัน">
+                    <Input name="extra_days" type="number" min={0} max={365} step="1" inputMode="numeric" value={extraDays} onChange={(e) => { setExtraDays(e.target.value); setEndsTyped(""); }} placeholder="0" />
+                  </Field>
+                </div>
+              </div>
+              {membershipLabel && endsOn && (
+                <div className="mt-2.5 text-[12.5px] text-text-lo">
+                  จะบันทึกเป็น <span className="text-text-hi">{membershipLabel}</span> ใช้ได้ถึง <span className="text-text-hi">{formatDateTh(endsOn)}</span>
+                </div>
+              )}
+              {packages.length === 0 && (
+                <p className="mt-2 mb-0 text-[12.5px] text-text-faint">
+                  ยังไม่มีแพ็กเกจสำเร็จรูป ใช้ตัวเลือก กำหนดเอง ได้ หรือเจ้าของสร้างแพ็กเกจที่เมนู{" "}
+                  <Link href="/owner/packages" className="text-volt">
+                    แพ็กเกจ
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
+
+          {sellPt && (
+            <div className="rounded-lg border border-border p-3.5">
+              <div className="mb-2.5 text-[13px] font-semibold text-text-hi">PT เทรนเนอร์</div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Field label="ชั่วโมงที่ซื้อ">
+                  <Input name="pt_hours" type="number" min={1} step="1" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} required />
+                </Field>
+                <Field label="ชั่วโมงแถม (ฟรี)">
+                  <Input name="pt_bonus" type="number" min={0} step="1" inputMode="numeric" value={bonus} onChange={(e) => setBonus(e.target.value)} placeholder="0" />
+                </Field>
+                <Field label="ราคาต่อชั่วโมง (บาท)">
+                  <Input
+                    type="number"
+                    min={0}
+                    step="1"
+                    inputMode="numeric"
+                    value={perHour}
+                    onChange={(e) => {
+                      setPerHour(e.target.value);
+                      setPtTyped("");
+                    }}
+                    placeholder="ไม่บังคับ"
+                  />
+                </Field>
+                <Field label="ยอดชำระค่า PT (บาท)">
+                  <Input name="pt_amount" type="number" min={0} step="1" inputMode="numeric" value={ptAmount} onChange={(e) => setPtTyped(e.target.value)} required />
+                </Field>
+                <Field label="เทรนเนอร์ที่เทรนให้" className="col-span-2">
+                  <Select name="pt_trainer_id" key={customer?.id ?? "new"} defaultValue={customer?.pt_trainer_id ?? (sellerLocked ? currentUserId : "")} required>
+                    <option value="">เลือกเทรนเนอร์</option>
+                    {trainers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.full_name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+              {trainers.length === 0 && (
+                <p className="mt-2.5 mb-0 text-[12.5px] text-amber">
+                  ยังไม่มีบัญชีเทรนเนอร์ให้เลือก เจ้าของสร้างได้ที่เมนู{" "}
+                  <Link href="/owner/team" className="text-volt">
+                    ทีมงาน
+                  </Link>
+                </p>
+              )}
+              {h > 0 && (
+                <p className="mt-2.5 mb-0 text-[12.5px] text-text-lo">
+                  ลูกค้าจะได้ {h + free} ชั่วโมง ({h} ซื้อ{free ? ` + ${free} แถม` : ""})
+                  {Number(ptAmount) > 0 ? ` · เฉลี่ยชั่วโมงละ ${formatBaht(Math.round(Number(ptAmount) / (h + free)))}` : ""}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Goods have no list price: the seller types what was paid. */}
+          {SALE_GOODS.filter((item) => sellGoods.includes(item.id)).map((item) => (
+            <div key={item.id} className="rounded-lg border border-border p-3.5">
+              <div className="mb-2.5 text-[13px] font-semibold text-text-hi">{item.label}</div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Field label={item.detailLabel} className="col-span-2">
+                  <Input name={`${item.id}_detail`} placeholder={item.detailHint} maxLength={80} />
+                </Field>
+                <Field label="จำนวน (ชิ้น)">
+                  <Input name={`${item.id}_quantity`} type="number" min={1} max={999} step="1" inputMode="numeric" defaultValue={1} required />
+                </Field>
+                <Field label="ยอดชำระรวม (บาท)">
+                  <Input
+                    name={`${item.id}_amount`}
+                    type="number"
+                    min={0}
+                    step="1"
+                    inputMode="numeric"
+                    value={goodsAmount[item.id] ?? ""}
+                    onChange={(e) => setGoodsAmount((amounts) => ({ ...amounts, [item.id]: e.target.value }))}
+                    required
+                  />
                 </Field>
               </div>
             </div>
-            {membershipLabel && endsOn && (
-              <div className="mt-2.5 text-[12.5px] text-text-lo">
-                จะบันทึกเป็น <span className="text-text-hi">{membershipLabel}</span> ใช้ได้ถึง <span className="text-text-hi">{formatDateTh(endsOn)}</span>
-              </div>
-            )}
-            {packages.length === 0 && (
-              <p className="mt-2 mb-0 text-[12.5px] text-text-faint">
-                ยังไม่มีแพ็กเกจสำเร็จรูป ใช้ตัวเลือก กำหนดเอง ได้ หรือเจ้าของสร้างแพ็กเกจที่เมนู{" "}
-                <Link href="/owner/packages" className="text-volt">
-                  แพ็กเกจ
-                </Link>
-              </p>
-            )}
-          </div>
-        )}
+          ))}
+        </div>
 
-        {sellPt && (
-          <div className="rounded-lg border border-border p-3.5">
-            <div className="mb-2.5 text-[13px] font-semibold text-text-hi">PT เทรนเนอร์</div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Field label="ชั่วโมงที่ซื้อ">
-                <Input name="pt_hours" type="number" min={1} step="1" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} required />
-              </Field>
-              <Field label="ชั่วโมงแถม (ฟรี)">
-                <Input name="pt_bonus" type="number" min={0} step="1" inputMode="numeric" value={bonus} onChange={(e) => setBonus(e.target.value)} placeholder="0" />
-              </Field>
-              <Field label="ราคาต่อชั่วโมง (บาท)">
-                <Input
-                  type="number"
-                  min={0}
-                  step="1"
-                  inputMode="numeric"
-                  value={perHour}
-                  onChange={(e) => {
-                    setPerHour(e.target.value);
-                    setPtTyped("");
-                  }}
-                  placeholder="ไม่บังคับ"
-                />
-              </Field>
-              <Field label="ยอดชำระค่า PT (บาท)">
-                <Input name="pt_amount" type="number" min={0} step="1" inputMode="numeric" value={ptAmount} onChange={(e) => setPtTyped(e.target.value)} required />
-              </Field>
-              <Field label="เทรนเนอร์ที่เทรนให้" className="col-span-2">
-                <Select name="pt_trainer_id" key={customer?.id ?? "new"} defaultValue={customer?.pt_trainer_id ?? (sellerLocked ? currentUserId : "")} required>
-                  <option value="">เลือกเทรนเนอร์</option>
-                  {trainers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.full_name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-            {trainers.length === 0 && (
-              <p className="mt-2.5 mb-0 text-[12.5px] text-amber">
-                ยังไม่มีบัญชีเทรนเนอร์ให้เลือก เจ้าของสร้างได้ที่เมนู{" "}
-                <Link href="/owner/team" className="text-volt">
-                  ทีมงาน
-                </Link>
-              </p>
-            )}
-            {h > 0 && (
-              <p className="mt-2.5 mb-0 text-[12.5px] text-text-lo">
-                ลูกค้าจะได้ {h + free} ชั่วโมง ({h} ซื้อ{free ? ` + ${free} แถม` : ""})
-                {Number(ptAmount) > 0 ? ` · เฉลี่ยชั่วโมงละ ${formatBaht(Math.round(Number(ptAmount) / (h + free)))}` : ""}
-              </p>
-            )}
-          </div>
-        )}
-
-        {!sellMembership && !sellPt && <p className="m-0 text-[13px] text-text-faint">กดเลือกอย่างน้อยหนึ่งอย่าง</p>}
+        {nothingPicked && <p className="m-0 text-[13px] text-text-faint">กดเลือกอย่างน้อยหนึ่งอย่าง</p>}
       </Step>
 
       <Step n={3} title="การชำระและผู้ขาย">
@@ -554,7 +602,7 @@ function SaleForm({
       </Step>
 
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-base px-4 py-3 sm:mx-0 sm:px-0">
-        <Button type="submit" variant="primary" disabled={pending || Boolean(proofState.uploading) || Boolean(documentState.uploading) || (!sellMembership && !sellPt) || (!isNew && !customer)} className="px-6 py-2.5">
+        <Button type="submit" variant="primary" disabled={pending || Boolean(proofState.uploading) || Boolean(documentState.uploading) || nothingPicked || (!isNew && !customer)} className="px-6 py-2.5">
           {pending ? "กำลังบันทึก..." : "บันทึกการขาย"}
         </Button>
         <span className="font-body text-[15px] font-semibold text-text-hi">รวม {formatBaht(total)}</span>
@@ -590,7 +638,7 @@ export function SellClient({
 
   return (
     <div className="max-w-3xl p-4 sm:p-7">
-      <PageHeader title="ขาย" subtitle="หน้าเดียวจบ: เลือกลูกค้า ขายสมาชิกหรือชั่วโมง PT เลือกเทรนเนอร์ แล้วบันทึก" />
+      <PageHeader title="ขาย" subtitle="หน้าเดียวจบ: เลือกลูกค้า ขายสมาชิก ชั่วโมง PT เวย์โปรตีน หรือเสื้อยิม แล้วบันทึก" />
 
       {missingTables ? (
         <div className="rounded-xl border border-amber bg-amber-bg p-[18px] text-[13.5px] leading-relaxed text-text-hi">

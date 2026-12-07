@@ -863,3 +863,9 @@ drop policy if exists "locker_loans_staff_all" on public.locker_loans;
 create policy "locker_loans_staff_all" on public.locker_loans for all
   to authenticated using (public.is_staff() and branch_id = public.current_branch())
   with check (public.is_staff() and branch_id = public.current_branch());
+
+-- Goods sold at the counter (whey protein, gym shirts) are sales too, with the
+-- price typed in each time: kind 'product', and what was sold in package_name.
+alter table public.member_purchases drop constraint if exists member_purchases_kind_check;
+alter table public.member_purchases add constraint member_purchases_kind_check
+  check (kind in ('membership', 'pt', 'product'));

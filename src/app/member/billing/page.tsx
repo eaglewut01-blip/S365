@@ -53,7 +53,7 @@ export default async function MemberBillingPage() {
               <div className="text-xs text-text-faint">ซื้อ {formatDateTh(p.purchased_on)}</div>
             </div>
             <div className="text-[13px] text-text-lo">
-              {p.kind === "membership" ? `${formatDateTh(p.starts_on)} ถึง ${formatDateTh(p.ends_on)}` : `${p.pt_sessions} ชั่วโมง`}
+              {p.kind === "membership" ? `${formatDateTh(p.starts_on)} ถึง ${formatDateTh(p.ends_on)}` : p.kind === "product" ? "สินค้า" : `${p.pt_sessions} ชั่วโมง`}
             </div>
             <div className="text-[13.5px] text-text-hi">{formatBaht(Number(p.amount))}</div>
           </div>

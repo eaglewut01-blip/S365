@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
-import { MEMBER_CODE_PATTERN, membershipSaleName, normalizeMemberCode } from "@/lib/labels";
+import { MEMBER_CODE_PATTERN, SALE_GOODS, goodsSaleName, membershipSaleName, normalizeMemberCode } from "@/lib/labels";
 import { membershipEnd, todayBangkok } from "@/lib/dates";
 import type { Package, PaymentMethod } from "@/types/database";
 
@@ -160,6 +160,10 @@ type PurchaseRow = Record<string, unknown>;
 async function insertPurchase(supabase: Awaited<ReturnType<typeof createClient>>, row: PurchaseRow) {
   const first = await supabase.from("member_purchases").insert(row);
   if (!first.error) return first;
+  // Goods need the database to accept the sale kind "product" (23514: a check refused the row).
+  if (row.kind === "product" && first.error.code === "23514") {
+    return { ...first, error: { ...first.error, message: "ยังขายสินค้าไม่ได้ ต้องรันคำสั่งฐานข้อมูลรอบล่าสุดก่อน (ท้ายไฟล์ supabase/memberships.sql)" } };
+  }
   // A shared sale cannot be saved until the database has the columns for it.
   if ("sold_by_2" in row && /sold_by_2/.test(first.error.message)) {
     return { ...first, error: { ...first.error, message: "ยังแบ่งค่าคอมสองคนไม่ได้ ต้องรันคำสั่งฐานข้อมูลรอบล่าสุดก่อน" } };
@@ -173,7 +177,8 @@ async function insertPurchase(supabase: Awaited<ReturnType<typeof createClient>>
 export type SaleResult = { error?: string; success?: boolean; memberId?: string; memberName?: string; lines?: string[] };
 
 // The one-screen sale: a seller picks or adds the customer, then records a
-// membership, PT hours, or both, with the trainer and how it was paid.
+// membership, PT hours, goods from the counter, or any mix of them, with the
+// trainer and how it was paid.
 // Everything is checked before anything is saved.
 export async function recordSale(formData: FormData): Promise<SaleResult> {
   const staffer = await requireRole("owner", "staff", "trainer");
@@ -194,7 +199,20 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
   const packageId = field("package_id");
   const hours = Math.floor(Number(field("pt_hours") || 0));
   const bonus = Math.floor(Number(field("pt_bonus") || 0));
-  if (!packageId && hours < 1) return { error: "เลือกแพ็กเกจสมาชิก หรือใส่ชั่วโมง PT อย่างน้อยหนึ่งอย่าง" };
+
+  // Goods sold at the counter (whey, a gym shirt). The form sends an amount
+  // for each one that was picked; the price is typed in every time.
+  const goods: { name: string; amount: number }[] = [];
+  for (const item of SALE_GOODS) {
+    if (!formData.has(`${item.id}_amount`)) continue;
+    const typed = field(`${item.id}_amount`);
+    const amount = Number(typed);
+    const quantity = Number(field(`${item.id}_quantity`) || 1);
+    if (!typed || !Number.isFinite(amount) || amount < 0) return { error: `ใส่ยอดชำระค่า${item.label}` };
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) return { error: `จำนวน${item.label}ไม่ถูกต้อง` };
+    goods.push({ name: goodsSaleName(item.label, field(`${item.id}_detail`).slice(0, 80), quantity), amount });
+  }
+  if (!packageId && hours < 1 && goods.length === 0) return { error: "เลือกสิ่งที่ขายอย่างน้อยหนึ่งอย่าง" };
 
   // A membership: a package, or months and days typed in ("custom"), plus
   // anything given free on top (extra months and days, not charged).
@@ -243,16 +261,27 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
 
   // Two sellers sharing the commission: the second one's part of the total.
   const soldBy2 = field("sold_by_2");
-  const total = (pkg ? membershipAmount : 0) + (hours >= 1 ? ptAmount : 0);
+  // What was paid for each line of the sale: the membership, the PT hours, then each of the goods.
+  const paid = [packageId ? membershipAmount : 0, hours >= 1 ? ptAmount : 0, ...goods.map((item) => item.amount)];
+  const total = paid.reduce((sum, amount) => sum + amount, 0);
   const share2 = Math.round(Number(field("sold_by_2_amount") || 0) * 100) / 100;
   if (soldBy2) {
     if (soldBy2 === soldBy) return { error: "ผู้ขายคนที่ 2 ต้องเป็นคนละคนกับผู้ขายคนที่ 1" };
     if (!Number.isFinite(share2) || share2 <= 0) return { error: "ใส่ยอดของผู้ขายคนที่ 2" };
     if (share2 >= total) return { error: "ยอดของผู้ขายคนที่ 2 ต้องน้อยกว่ายอดรวมของการขาย" };
   }
-  // Spread over the membership and PT lines in proportion to their amounts.
-  const share2Membership = soldBy2 && pkg ? (hours >= 1 ? Math.round((share2 * membershipAmount) / total) : share2) : 0;
-  const share2Pt = soldBy2 && hours >= 1 ? share2 - share2Membership : 0;
+  // Spread over the lines in proportion to their amounts; the last line takes what is left.
+  const shares = paid.map(() => 0);
+  if (soldBy2) {
+    const charged = paid.flatMap((amount, i) => (amount > 0 ? [i] : []));
+    let left = share2;
+    charged.forEach((i, n) => {
+      const part = n === charged.length - 1 ? left : Math.min(left, Math.round((share2 * paid[i]) / total));
+      shares[i] = part;
+      left = Math.round((left - part) * 100) / 100;
+    });
+  }
+  const [share2Membership, share2Pt, ...share2Goods] = shares;
   const split = (amount: number) => (soldBy2 && amount > 0 ? { sold_by_2: soldBy2, sold_by_2_amount: amount } : {});
 
   // The customer: an existing member, or a new one added here
@@ -299,12 +328,24 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
     ((await supabase.from("member_purchases").select("id", { count: "exact", head: true }).eq("member_id", memberId).eq("kind", kind)).count ?? 0) > 0;
   const base = { branch_id: staffer.branch_id, member_id: memberId, payment_method: method, sold_by: soldBy, purchased_on: purchasedOn, note, created_by: staffer.id, ...(proofPath ? { proof_path: proofPath } : {}), ...(documentPaths.length ? { document_paths: documentPaths } : {}) };
 
+  // Goods are saved first: a database that cannot take them yet refuses here,
+  // before a membership or PT hours from the same sale have been saved.
+  const goodsLines: string[] = [];
+  for (const [i, item] of goods.entries()) {
+    const { error } = await insertPurchase(supabase, {
+      ...base, package_id: null, kind: "product", package_name: item.name, amount: item.amount,
+      starts_on: null, ends_on: null, pt_sessions: 0, is_renewal: false, ...split(share2Goods[i]),
+    });
+    if (error) return { error: `${goodsLines.length ? "บันทึกบางรายการแล้ว แต่" : ""}บันทึก${item.name}ไม่สำเร็จ: ${error.message}`, memberId, memberName, lines: goodsLines };
+    goodsLines.push(`${item.name} ${item.amount.toLocaleString("th-TH")} บาท`);
+  }
+
   if (membershipName) {
     const { error } = await insertPurchase(supabase, {
       ...base, package_id: pkg?.id ?? null, kind: "membership", package_name: membershipName, amount: membershipAmount,
       starts_on: startsOn, ends_on: endsOn, pt_sessions: 0, is_renewal: await earlier("membership"), ...split(share2Membership),
     });
-    if (error) return { error: error.message, memberId, memberName };
+    if (error) return { error: `${goodsLines.length ? "บันทึกสินค้าแล้ว แต่" : ""}บันทึกค่าสมาชิกไม่สำเร็จ: ${error.message}`, memberId, memberName, lines: goodsLines };
     await supabase.from("members").update({ plan: membershipName, status: "active" }).eq("id", memberId);
     lines.push(`สมาชิก ${membershipName} ถึงวันที่ ${endsOn}`);
   }
@@ -315,11 +356,12 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
       starts_on: null, ends_on: null, pt_sessions: hours + bonus, is_renewal: await earlier("pt"), trainer_id: trainerId, ...split(share2Pt),
     });
     if (error) {
-      return { error: `${lines.length ? "บันทึกค่าสมาชิกแล้ว แต่" : ""}บันทึก PT ไม่สำเร็จ: ${error.message}`, memberId, memberName, lines };
+      return { error: `${lines.length + goodsLines.length ? "บันทึกรายการอื่นแล้ว แต่" : ""}บันทึก PT ไม่สำเร็จ: ${error.message}`, memberId, memberName, lines: [...lines, ...goodsLines] };
     }
     await supabase.from("members").update({ pt_trainer_id: trainerId }).eq("id", memberId);
     lines.push(`PT ${hours + bonus} ชั่วโมง`);
   }
+  lines.push(...goodsLines);
 
   refresh(memberId);
   revalidatePath("/owner/sell");

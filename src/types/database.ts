@@ -103,6 +103,8 @@ export interface PtSession {
 export type VisitActivity = "weights" | "cardio" | "class";
 
 export type PackageKind = "membership" | "pt";
+// A sale is a membership, PT hours, or goods sold at the counter (whey, a gym shirt).
+export type PurchaseKind = PackageKind | "product";
 export type PaymentMethod = "transfer" | "credit" | "cash" | "other";
 
 export interface Package {
@@ -126,7 +128,7 @@ export interface MemberPurchase {
   branch_id: string;
   member_id: string;
   package_id: string | null;
-  kind: PackageKind;
+  kind: PurchaseKind;
   package_name: string;
   amount: number;
   payment_method: PaymentMethod;
