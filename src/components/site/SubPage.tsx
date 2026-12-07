@@ -49,7 +49,8 @@ export async function SubPage({
               ← {ui.backToTools}
             </a>
           )}
-          <p className="mt-4 font-heading text-[17px] tracking-[0.3em] text-volt">{eyebrow}</p>
+          {/* The label font has no Thai letters, so a Thai label (a product category) uses the page font. */}
+          <p className={`mt-4 text-volt ${/[\u0E00-\u0E7F]/.test(eyebrow) ? "text-[15px] font-medium tracking-[0.04em]" : "font-heading text-[17px] tracking-[0.3em]"}`}>{eyebrow}</p>
           <h1 className="mt-1 text-[clamp(2.1rem,7vw,3.75rem)] font-bold leading-[1.2] text-balance text-text-hi">{title}</h1>
           {intro && <p className="mt-3 max-w-2xl text-[1.05rem] font-light leading-relaxed text-pretty text-text-lo">{intro}</p>}
 

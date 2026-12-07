@@ -492,7 +492,11 @@ function ProductCards({ items, locale, content }: { items: SiteItem[]; locale: L
               picture
             )}
             <div className="flex flex-1 flex-col p-3.5 md:p-4">
-              {typeof item.data.category === "string" && <p className="font-heading text-[13px] tracking-[0.22em] text-volt">{item.data.category}</p>}
+              {typeof item.data.category === "string" && (
+                <p className={`text-volt ${/[\u0E00-\u0E7F]/.test(item.data.category) ? "text-[13px] font-medium tracking-[0.04em]" : "font-heading text-[13px] tracking-[0.22em]"}`}>
+                  {item.data.category}
+                </p>
+              )}
               <h2 className="font-medium leading-snug text-text-hi">
                 {href ? (
                   <a href={href} className="transition hover:text-volt">
