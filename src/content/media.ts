@@ -20,6 +20,13 @@ import gymChestPress from "@/assets/site/gym/chest-press.jpg";
 import gymEzBars from "@/assets/site/gym/ez-bars.jpg";
 import gymSkiErg from "@/assets/site/gym/skierg.jpg";
 import gymGlute from "@/assets/site/gym/glute.jpg";
+import gymFloorMachines from "@/assets/site/gym/floor-machines.jpg";
+import gymFloorDumbbells from "@/assets/site/gym/floor-dumbbells.jpg";
+import gymPlates from "@/assets/site/gym/plates.jpg";
+import gymBumperRack from "@/assets/site/gym/bumper-rack.jpg";
+import gymMedicineBalls from "@/assets/site/gym/medicine-balls.jpg";
+import gymLogoWall from "@/assets/site/gym/logo-wall.jpg";
+import gymTee from "@/assets/site/gym/tee.jpg";
 
 import classGroup from "@/assets/site/community/class-group.jpg";
 import classRowers from "@/assets/site/community/class-rowers.jpg";
@@ -132,4 +139,34 @@ export const results: Photo[] = [
   { src: result06, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Jeeno ระยะเวลา 6 เดือน" },
   { src: result07, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Jeeno ระยะเวลา 8 เดือน" },
   { src: result08, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Sammy ระยะเวลา 4 เดือน" },
+];
+
+// ---- Second trial of the home page (/preview/home-2) ----
+// Photos from the gym's own Facebook album of the floor, added on 7 Dec 2026.
+
+// The hero changes photo every few seconds. The first slide is the photo the
+// owner chose in the back office (or the wall photo); these follow it.
+export const heroSlides: Photo[] = [
+  { src: classRowers, alt: "สมาชิกฝึกเครื่องกรรเชียงบกในเซสชันกลุ่ม", position: "50% 45%" },
+  { src: classSandbag, alt: "สมาชิกฝึกยกแซนด์แบ็กในเซสชันกลุ่ม", position: "50% 30%" },
+];
+
+// One photo per gym zone for the trial page, in the same order as `zonePhotos`.
+export const zonePhotosTrial: Photo[] = [
+  { src: gymFloorMachines, alt: "โซนเครื่องเวทหน้าผนังตัวเลขของยิม", position: "50% 60%" },
+  { src: gymFloorDumbbells, alt: "ชั้นวางดัมเบลล์และม้านั่งในโซนฟรีเวท", position: "50% 55%" },
+  { src: heroLoma, alt: "เทรนเนอร์ S365 เดินถือเคตเทิลเบลล์สองข้างบนลู่หญ้าเทียม", position: "55% 78%" },
+  { src: gymSkiErg, alt: "เครื่อง SkiErg สองเครื่องริมหน้าต่าง", position: "50% 70%" },
+];
+
+// A moving strip of close-ups from around the gym floor.
+export const gymStrip: Photo[] = [
+  { src: gymPlates, alt: "แผ่นน้ำหนักบนบาร์เบลล์" },
+  { src: gymLogoWall, alt: "ผนังโลโก้ S365 Fitness เหนือแร็กฟังก์ชันนัล" },
+  { src: gymBumperRack, alt: "ชั้นเก็บบาร์และแผ่นน้ำหนักสำหรับคลาส" },
+  { src: gymMedicineBalls, alt: "เมดิซินบอลและแซนด์แบ็กบนชั้นวาง" },
+  { src: gymEzBars, alt: "ชั้นวาง EZ bar น้ำหนัก 15 ถึง 25 กิโลกรัม" },
+  { src: gymLegPress, alt: "เครื่องเลกเพรสแบบใส่แผ่นน้ำหนัก" },
+  { src: gymTee, alt: "เสื้อยืด S365 Stronger Everyday แขวนที่แร็ก" },
+  { src: gymGlute, alt: "เครื่องฝึกกล้ามเนื้อสะโพก" },
 ];

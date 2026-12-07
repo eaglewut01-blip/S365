@@ -37,7 +37,7 @@ function SeeMore({ href, label }: { href: string; label: string }) {
 }
 
 // A full-width band: a darkened photo with centred text on top.
-export function PhotoBand({ photo, children, id }: { photo: SitePhoto; children: React.ReactNode; id?: string }) {
+function PhotoBand({ photo, children, id }: { photo: SitePhoto; children: React.ReactNode; id?: string }) {
   return (
     <section id={id} className="relative isolate scroll-mt-20 overflow-hidden px-5 py-28 text-center md:py-44">
       <SiteImage photo={photo} fill sizes="100vw" className="-z-20 object-cover" />

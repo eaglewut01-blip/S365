@@ -201,3 +201,145 @@ a:focus-visible,
     transition: none;
   }
 }
+
+/* ---- Trial home page (/preview/home-2): motion ---- */
+
+/* Hero photos: the first one shows by default; with motion allowed they take turns. */
+.hero-slide {
+  opacity: 0;
+}
+
+.hero-slide:first-child {
+  opacity: 1;
+}
+
+/* A thin gold line across the top that fills as the page is read. Hidden where scroll timelines are not supported. */
+.scroll-progress {
+  display: none;
+}
+
+/* The photo strip can be swiped by hand; with motion allowed it drifts on its own. */
+.photo-strip {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.photo-strip::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Three photos, 7 seconds each: fade in, hold with a slow push-in, fade out. */
+  .hero-slide {
+    animation: hero-slide 21s linear infinite backwards;
+    animation-delay: calc(var(--slide, 0) * 7s - 1.05s);
+    will-change: opacity, transform;
+  }
+
+  @keyframes hero-slide {
+    0% {
+      opacity: 0;
+      transform: scale(1);
+    }
+    5% {
+      opacity: 1;
+    }
+    33.33% {
+      opacity: 1;
+    }
+    38.33% {
+      opacity: 0;
+      transform: scale(1.09);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.09);
+    }
+  }
+
+  /* Hero text arrives in reading order as the page opens. */
+  .rise {
+    animation: rise 0.9s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+    animation-delay: calc(var(--rise, 0) * 0.11s + 0.15s);
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(34px);
+    }
+  }
+
+  /* The dots under the hero that show which photo is up. */
+  .hero-dot {
+    animation: hero-dot 21s linear infinite backwards;
+    animation-delay: calc(var(--slide, 0) * 7s - 1.05s);
+  }
+
+  @keyframes hero-dot {
+    0%,
+    38.33%,
+    100% {
+      background-color: rgb(255 255 255 / 0.28);
+    }
+    5%,
+    33.33% {
+      background-color: var(--color-volt);
+    }
+  }
+
+  /* A light sweeps across the main button now and then. */
+  .cta-shine {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.55) 50%, transparent 62%);
+    transform: translateX(-120%);
+    animation: cta-shine 5.5s ease-in-out 2.2s infinite;
+    pointer-events: none;
+  }
+
+  @keyframes cta-shine {
+    0%,
+    72% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(120%);
+    }
+  }
+
+  /* Photo strip: two identical halves, so the loop has no seam. Stops under the pointer or a finger. */
+  .photo-strip {
+    overflow: hidden;
+  }
+
+  .photo-strip-track {
+    animation: ticker 70s linear infinite;
+  }
+
+  .photo-strip:hover .photo-strip-track,
+  .photo-strip:active .photo-strip-track {
+    animation-play-state: paused;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .scroll-progress {
+      display: block;
+      transform-origin: left center;
+      animation: scroll-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+
+    @keyframes scroll-progress {
+      from {
+        transform: scaleX(0);
+      }
+    }
+  }
+}
