@@ -10,6 +10,7 @@ const paths = [
   "/machines",
   "/results",
   "/articles",
+  "/shop",
   "/videos",
   "/community",
   "/contact",

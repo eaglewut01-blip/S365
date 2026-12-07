@@ -33,7 +33,7 @@ const fieldClasses =
   "w-full rounded-lg border border-border bg-panel-raised px-3 py-2 font-body text-[13.5px] text-text-hi outline-none placeholder:text-text-faint";
 
 // Where an item's own public page lives, for the lists that have one.
-const PUBLIC_PATH: Partial<Record<CollectionId, string>> = { machines: "/machines", articles: "/articles" };
+const PUBLIC_PATH: Partial<Record<CollectionId, string>> = { machines: "/machines", articles: "/articles", products: "/shop" };
 
 export function CollectionEditor({
   def,

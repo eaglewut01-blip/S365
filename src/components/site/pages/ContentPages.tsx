@@ -7,6 +7,7 @@ import type { Locale } from "@/content/site-texts";
 import { uiStrings } from "@/content/ui-strings";
 import { publicPhotoUrl, type SiteContent } from "@/lib/site-content";
 import { getItemBySlug, getItems, type SiteItem } from "@/lib/site-items";
+import { siteUrl } from "@/lib/site-url";
 import { ClipPreview } from "../ClipPreview";
 import { Container, CtaLink, SectionHeader } from "../primitives";
 import { localizedPath } from "../SiteNav";
@@ -422,64 +423,253 @@ export async function ArticlePage({ locale, slug }: { locale: Locale; slug: stri
 
 // ---------- Shop ----------
 
+const PRODUCT_PHOTO_KEYS = ["photo", "photo2", "photo3", "photo4"] as const;
+
+/** A product's own page, for products that have an address (those saved after product pages were added). */
+function productPath(item: SiteItem) {
+  return item.slug ? `/shop/${item.slug}` : null;
+}
+
+function productPrice(item: SiteItem) {
+  const now = Number(item.data.price);
+  const before = Number(item.data.old_price);
+  return { now, before, discount: before > now ? Math.round((1 - now / before) * 100) : 0, soldOut: item.data.sold_out === true };
+}
+
+const formatPrice = (value: number, locale: Locale) => value.toLocaleString(locale === "th" ? "th-TH" : "en-US");
+
+// Where the order button leads: the link the owner typed, else the gym's LINE
+// chat with the product's name already typed in (LINE official accounts only).
+function orderLinks(item: SiteItem, name: string, content: SiteContent) {
+  const { contact, ui } = content;
+  const line = contact.lineId.startsWith("@")
+    ? `https://line.me/R/oaMessage/${contact.lineId}/?${encodeURIComponent(ui.orderMessage.replace("{name}", name))}`
+    : contact.lineHref;
+  const own = typeof item.data.url === "string" && item.data.url ? item.data.url : null;
+  return { line, own };
+}
+
+function PriceLine({ item, locale, large }: { item: SiteItem; locale: Locale; large?: boolean }) {
+  const ui = uiStrings[locale];
+  const { now, before, discount } = productPrice(item);
+  return (
+    <p className="tabular-nums">
+      {discount > 0 && <s className={large ? "mr-2.5 text-lg text-text-faint" : "mr-2 text-sm text-text-faint"}>{formatPrice(before, locale)}</s>}
+      <span className={large ? "font-heading text-[3.25rem] leading-none tracking-wide text-text-hi" : "text-xl font-semibold text-text-hi"}>
+        {formatPrice(now, locale)}
+      </span>
+      <span className={large ? "ml-2 text-lg text-text-lo" : "ml-1 text-sm text-text-lo"}>{ui.baht}</span>
+    </p>
+  );
+}
+
+function ProductCards({ items, locale, content }: { items: SiteItem[]; locale: Locale; content: SiteContent }) {
+  const ui = uiStrings[locale];
+  return (
+    <ul className="grid grid-cols-2 gap-2.5 md:gap-3.5 lg:grid-cols-4">
+      {items.map((item) => {
+        const photo = itemImage(item.data, "photo");
+        const name = itemText(item.data, "name", locale);
+        const { discount, soldOut } = productPrice(item);
+        const { line, own } = orderLinks(item, name, content);
+        const path = productPath(item);
+        const href = path ? localizedPath(locale, path) : null;
+        const picture = (
+          <div className="relative aspect-square bg-white">
+            {photo && <Photo image={photo} alt={name} sizes="(min-width: 1024px) 290px, 50vw" className="absolute inset-0 size-full object-contain" />}
+            {discount > 0 && !soldOut && (
+              <span className="absolute right-2 top-2 rounded-[3px] bg-coral px-2 py-0.5 text-sm font-semibold text-white">-{discount}%</span>
+            )}
+          </div>
+        );
+        return (
+          <li key={item.id} className="flex flex-col overflow-hidden rounded-[3px] bg-[#111112]">
+            {href ? (
+              <a href={href} tabIndex={-1} aria-hidden className="block transition hover:brightness-105">
+                {picture}
+              </a>
+            ) : (
+              picture
+            )}
+            <div className="flex flex-1 flex-col p-3.5 md:p-4">
+              {typeof item.data.category === "string" && <p className="font-heading text-[13px] tracking-[0.22em] text-volt">{item.data.category}</p>}
+              <h2 className="font-medium leading-snug text-text-hi">
+                {href ? (
+                  <a href={href} className="transition hover:text-volt">
+                    {name}
+                  </a>
+                ) : (
+                  name
+                )}
+              </h2>
+              <p className="mt-1 line-clamp-3 text-sm font-light leading-relaxed text-text-lo">{itemText(item.data, "desc", locale)}</p>
+              <div className="mt-auto pt-3">
+                <PriceLine item={item} locale={locale} />
+              </div>
+              {soldOut ? (
+                <span className="mt-3 rounded-[3px] border border-white/15 py-2.5 text-center text-sm text-text-faint">{ui.soldOut}</span>
+              ) : (
+                <a
+                  href={own ?? line}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 rounded-[3px] bg-volt py-2.5 text-center text-[15px] font-semibold text-volt-ink transition hover:brightness-110"
+                >
+                  {own ? ui.order : ui.orderLine}
+                </a>
+              )}
+              {href && (
+                <a href={href} className="mt-2.5 text-center text-sm text-text-lo underline underline-offset-4 transition hover:text-volt">
+                  {ui.seeProduct}
+                </a>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export async function ShopPage({ locale }: { locale: Locale }) {
   const ui = uiStrings[locale];
   const items = await getItems("products");
-  const price = (value: unknown) => Number(value).toLocaleString(locale === "th" ? "th-TH" : "en-US");
 
   return (
     <SubPage locale={locale} path="/shop" eyebrow={ui.shopEyebrow} title={ui.shopTitle} intro={ui.shopDesc}>
-      {(content) =>
-        items.length === 0 ? (
-          <Empty>{ui.shopEmpty}</Empty>
-        ) : (
-          <ul className="grid grid-cols-2 gap-2.5 md:gap-3.5 lg:grid-cols-4">
-            {items.map((item) => {
-              const photo = itemImage(item.data, "photo");
-              const name = itemText(item.data, "name", locale);
-              const now = Number(item.data.price);
-              const before = Number(item.data.old_price);
-              const discount = before > now ? Math.round((1 - now / before) * 100) : 0;
-              const soldOut = item.data.sold_out === true;
-              const orderUrl = typeof item.data.url === "string" && item.data.url ? item.data.url : content.contact.lineHref;
-              return (
-                <li key={item.id} className="flex flex-col overflow-hidden rounded-[3px] bg-[#111112]">
-                  <div className="relative aspect-square bg-white">
-                    {photo && <Photo image={photo} alt={name} sizes="(min-width: 1024px) 290px, 50vw" className="absolute inset-0 size-full object-contain" />}
-                    {discount > 0 && !soldOut && (
-                      <span className="absolute right-2 top-2 rounded-[3px] bg-coral px-2 py-0.5 text-sm font-semibold text-white">-{discount}%</span>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col p-3.5 md:p-4">
-                    {typeof item.data.category === "string" && (
-                      <p className="font-heading text-[13px] tracking-[0.22em] text-volt">{item.data.category}</p>
-                    )}
-                    <h2 className="font-medium leading-snug text-text-hi">{name}</h2>
-                    <p className="mt-1 line-clamp-3 text-sm font-light leading-relaxed text-text-lo">{itemText(item.data, "desc", locale)}</p>
-                    <p className="mt-auto pt-3 tabular-nums">
-                      {discount > 0 && <s className="mr-2 text-sm text-text-faint">{price(before)}</s>}
-                      <span className="text-xl font-semibold text-text-hi">{price(now)}</span>
-                      <span className="ml-1 text-sm text-text-lo">{ui.baht}</span>
-                    </p>
-                    {soldOut ? (
-                      <span className="mt-3 rounded-[3px] border border-white/15 py-2.5 text-center text-sm text-text-faint">{ui.soldOut}</span>
+      {(content) => (items.length === 0 ? <Empty>{ui.shopEmpty}</Empty> : <ProductCards items={items} locale={locale} content={content} />)}
+    </SubPage>
+  );
+}
+
+export async function productMetadata(locale: Locale, slug: string): Promise<Metadata> {
+  const item = await getItemBySlug("products", slug);
+  if (!item) return {};
+  const path = `/shop/${slug}`;
+  const photo = itemImage(item.data, "photo");
+  return {
+    title: `${itemText(item.data, "name", locale)} | ${SITE_NAME}`,
+    description: itemText(item.data, "desc", locale) || undefined,
+    alternates: { canonical: localizedPath(locale, path), languages: { th: localizedPath("th", path), en: localizedPath("en", path) } },
+    openGraph: photo ? { images: [{ url: publicPhotoUrl(photo.path), width: photo.width, height: photo.height }] } : undefined,
+  };
+}
+
+// One product: photos, price, how to order, the full description the owner
+// typed (same plain-text conventions as articles) and the other products.
+export async function ProductPage({ locale, slug }: { locale: Locale; slug: string }) {
+  const ui = uiStrings[locale];
+  const items = await getItems("products");
+  const item = items.find((candidate) => candidate.slug === slug);
+  if (!item) notFound();
+
+  const name = itemText(item.data, "name", locale);
+  const desc = itemText(item.data, "desc", locale);
+  const details = itemText(item.data, "details", locale);
+  const photos = PRODUCT_PHOTO_KEYS.map((key) => itemImage(item.data, key)).filter((photo): photo is StoredImage => photo !== null);
+  const [main, ...more] = photos;
+  const { now, discount, soldOut } = productPrice(item);
+  const others = items.filter((candidate) => candidate.id !== item.id);
+  const path = `/shop/${slug}`;
+
+  return (
+    <SubPage
+      locale={locale}
+      path={path}
+      eyebrow={typeof item.data.category === "string" && item.data.category.trim() ? item.data.category.trim() : ui.shopEyebrow}
+      title={name}
+    >
+      {(content) => {
+        const { line, own } = orderLinks(item, name, content);
+        // Product data for search engines: name, photo, price and whether it is in stock.
+        const jsonLd = {
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name,
+          description: desc || undefined,
+          image: photos.map((photo) => publicPhotoUrl(photo.path)),
+          brand: { "@type": "Brand", name: "S365" },
+          offers: {
+            "@type": "Offer",
+            price: now,
+            priceCurrency: "THB",
+            availability: soldOut ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
+            url: `${siteUrl}${localizedPath(locale, path)}`,
+          },
+        };
+        return (
+          <>
+            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+            <a href={localizedPath(locale, "/shop")} className="-mt-4 mb-6 block text-sm text-text-lo transition hover:text-volt">
+              ← {ui.allProducts}
+            </a>
+
+            <div className="grid gap-3.5 lg:grid-cols-[minmax(0,520px)_1fr] lg:gap-8">
+              <div className="relative overflow-hidden rounded-[3px] bg-white">
+                {main && (
+                  <Photo image={main} alt={name} sizes="(min-width: 1024px) 520px, 100vw" className="aspect-square h-auto w-full object-contain" />
+                )}
+                {discount > 0 && !soldOut && (
+                  <span className="absolute right-3 top-3 rounded-[3px] bg-coral px-2.5 py-1 font-semibold text-white">-{discount}%</span>
+                )}
+              </div>
+
+              <div className="flex flex-col rounded-[3px] bg-[#111112] p-5 md:p-7">
+                <PriceLine item={item} locale={locale} large />
+                {desc && <p className="mt-4 text-[1.05rem] font-light leading-relaxed text-pretty text-[#dedcd4]">{desc}</p>}
+                {soldOut ? (
+                  <p className="mt-6 rounded-[3px] border border-white/15 px-5 py-3.5 text-center text-text-faint">{ui.soldOut}</p>
+                ) : (
+                  <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                    <CtaLink href={own ?? line} external>
+                      {own ? ui.order : ui.orderLine}
+                    </CtaLink>
+                    {own ? (
+                      <CtaLink href={line} variant="secondary" external>
+                        {ui.askLine}
+                      </CtaLink>
                     ) : (
-                      <a
-                        href={orderUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-3 rounded-[3px] bg-volt py-2.5 text-center text-[15px] font-semibold text-volt-ink transition hover:brightness-110"
-                      >
-                        {orderUrl === content.contact.lineHref ? ui.orderLine : ui.order}
-                      </a>
+                      <CtaLink href={content.contact.phoneHref} variant="secondary">
+                        {ui.call} {content.contact.phoneDisplay}
+                      </CtaLink>
                     )}
                   </div>
-                </li>
-              );
-            })}
-          </ul>
-        )
-      }
+                )}
+                <p className="mt-5 text-sm font-light leading-relaxed text-text-lo">{ui.shopDesc}</p>
+              </div>
+            </div>
+
+            {details && (
+              <section className="mt-10 md:mt-14">
+                <h2 className="mb-5 text-[clamp(1.5rem,4.5vw,2.25rem)] font-bold leading-snug text-text-hi">{ui.productDetails}</h2>
+                <ArticleBody text={details} />
+              </section>
+            )}
+
+            {more.length > 0 && (
+              <section className="mt-10 md:mt-14">
+                <h2 className="mb-5 text-[clamp(1.5rem,4.5vw,2.25rem)] font-bold leading-snug text-text-hi">{ui.morePhotos}</h2>
+                <ul className="grid gap-2.5 sm:grid-cols-2 md:gap-3.5 lg:grid-cols-3">
+                  {more.map((photo) => (
+                    <li key={photo.path} className="overflow-hidden rounded-[3px] bg-white">
+                      <a href={publicPhotoUrl(photo.path)} target="_blank" rel="noopener noreferrer" title={ui.openFullImage} className="block">
+                        <Photo image={photo} alt={name} sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" className="h-auto w-full" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {others.length > 0 && (
+              <section className="mt-10 md:mt-14">
+                <h2 className="mb-5 text-[clamp(1.5rem,4.5vw,2.25rem)] font-bold leading-snug text-text-hi">{ui.otherProducts}</h2>
+                <ProductCards items={others} locale={locale} content={content} />
+              </section>
+            )}
+          </>
+        );
+      }}
     </SubPage>
   );
 }
