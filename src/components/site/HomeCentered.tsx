@@ -10,13 +10,13 @@ import { localizedPath } from "./SiteNav";
 // sections as the current page, each with a centred heading. Every text and
 // photo comes from the same back-office data as the current page.
 
-const SHELL = "mx-auto w-full max-w-[1240px] px-5 md:px-8";
+export const SHELL = "mx-auto w-full max-w-[1240px] px-5 md:px-8";
 
-function Tag({ children }: { children: React.ReactNode }) {
+export function Tag({ children }: { children: React.ReactNode }) {
   return <p className="font-heading text-[16px] tracking-[0.24em] text-volt">{children}</p>;
 }
 
-function CenteredHeader({ tag, title, children }: { tag: string; title: string; children?: React.ReactNode }) {
+export function CenteredHeader({ tag, title, children }: { tag: string; title: string; children?: React.ReactNode }) {
   return (
     <div className="text-center">
       <Tag>{tag}</Tag>
@@ -37,7 +37,7 @@ function SeeMore({ href, label }: { href: string; label: string }) {
 }
 
 // A full-width band: a darkened photo with centred text on top.
-function PhotoBand({ photo, children, id }: { photo: SitePhoto; children: React.ReactNode; id?: string }) {
+export function PhotoBand({ photo, children, id }: { photo: SitePhoto; children: React.ReactNode; id?: string }) {
   return (
     <section id={id} className="relative isolate scroll-mt-20 overflow-hidden px-5 py-28 text-center md:py-44">
       <SiteImage photo={photo} fill sizes="100vw" className="-z-20 object-cover" />

@@ -16,13 +16,29 @@ import { ArticlesSection, VideosSection } from "./pages/ContentPages";
 import { SiteFooter } from "./SiteFooter";
 import { MobileCtaBar } from "./MobileCtaBar";
 import { HomeCentered } from "./HomeCentered";
+import { HomeCenteredV2 } from "./HomeCenteredV2";
+import { SiteFooterFull } from "./SiteFooterFull";
 
 // The whole public page, shared by the Thai route (/) and the English route (/en).
 // `layout="mix"`: an earlier trial (a gold line of key facts above the menu and
 // the four zones as cards under the hero). `layout="centered"`: the design the
 // owner picked on 6 Dec 2026, shown at /preview/home until it replaces this page.
-export async function HomePage({ locale, layout = "current" }: { locale: Locale; layout?: "current" | "mix" | "centered" }) {
+// `layout="centered2"`: the same design with the changes from the 7 Dec 2026
+// review against other gyms' sites, shown at /preview/home-2 for comparison.
+export async function HomePage({ locale, layout = "current" }: { locale: Locale; layout?: "current" | "mix" | "centered" | "centered2" }) {
   const content = await getSiteContent(locale);
+  if (layout === "centered2") {
+    return (
+      <div id="top" lang={content.ui.htmlLang} className={`${kanit.variable} font-thai`}>
+        <SiteNav content={content} />
+        <main>
+          <HomeCenteredV2 content={content} />
+        </main>
+        <SiteFooterFull content={content} />
+        <MobileCtaBar content={content} />
+      </div>
+    );
+  }
   if (layout === "centered") {
     return (
       <div id="top" lang={content.ui.htmlLang} className={`${kanit.variable} font-thai`}>

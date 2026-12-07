@@ -186,3 +186,18 @@ a:focus-visible,
   animation: none;
   background-color: var(--color-base);
 }
+
+/* Common questions on the home page: the plus turns into a cross while an answer is open. */
+.faq-mark {
+  transition: transform 0.2s ease;
+}
+
+.faq-item[open] .faq-mark {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-mark {
+    transition: none;
+  }
+}
