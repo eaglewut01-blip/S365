@@ -202,7 +202,7 @@ a:focus-visible,
   }
 }
 
-/* ---- Trial home page (/preview/home-2): motion ---- */
+/* ---- Home page (began as the trial at /preview/home-2): motion ---- */
 
 /* Hero photos: the first one shows by default; with motion allowed they take turns. */
 .hero-slide {

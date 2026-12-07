@@ -22,10 +22,15 @@ const nextConfig: NextConfig = {
   // list and the home exercises guide): send old links to the tools on the home page.
   async redirects() {
     const gone = ["/tools", "/tools/meal-plan", "/guides/home-workout"];
-    return gone.flatMap((source) => [
-      { source, destination: "/#tools", permanent: false },
-      { source: `/en${source}`, destination: "/en#tools", permanent: false },
-    ]);
+    return [
+      ...gone.flatMap((source) => [
+        { source, destination: "/#tools", permanent: false },
+        { source: `/en${source}`, destination: "/en#tools", permanent: false },
+      ]),
+      // The trial that became the home page on 8 Dec 2026.
+      { source: "/preview/home-2", destination: "/", permanent: false },
+      { source: "/preview/home-2-en", destination: "/en", permanent: false },
+    ];
   },
 };
 

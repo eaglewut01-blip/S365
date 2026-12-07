@@ -10,12 +10,14 @@ import { CenteredHeader, SHELL, Tag } from "./HomeCentered";
 import { HomeMotion } from "./HomeMotion";
 import { CtaLink } from "./primitives";
 import { SiteImage } from "./SiteImage";
+import { ArticlesSection, VideosSection } from "./pages/ContentPages";
 import { localizedPath } from "./SiteNav";
 import { Ticker } from "./Ticker";
 import { BmiQuick } from "./tools/BmiQuick";
 
-// Second trial of the centred home page (design H), after comparing it with
-// other gyms' home pages on 7 Dec 2026. What changed from HomeCentered:
+// The home page since 8 Dec 2026. It began as the second trial of the centred
+// design (design H), after comparing it with other gyms' home pages on
+// 7 Dec 2026. What changed from HomeCentered:
 // the free first visit is stated in the hero and the buttons lead to it, a row
 // of facts replaces the repeated zone links, member results are back, the
 // timetable says when it was uploaded and can be read on a phone, the
@@ -630,6 +632,10 @@ export function HomeCenteredV2({ content }: { content: SiteContent }) {
           </p>
         </section>
       )}
+
+      {/* Clips the owner marked for the home page, and the newest articles. Nothing shows until there are some. */}
+      <VideosSection content={content} />
+      <ArticlesSection content={content} />
 
       {/* How to start, and common questions */}
       <section id="start" className="scroll-mt-20 bg-[#111112] py-16 md:py-28">

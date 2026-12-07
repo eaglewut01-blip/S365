@@ -20,12 +20,14 @@ import { HomeCenteredV2 } from "./HomeCenteredV2";
 import { SiteFooterFull } from "./SiteFooterFull";
 
 // The whole public page, shared by the Thai route (/) and the English route (/en).
-// `layout="mix"`: an earlier trial (a gold line of key facts above the menu and
-// the four zones as cards under the hero). `layout="centered"`: the design the
-// owner picked on 6 Dec 2026, shown at /preview/home until it replaces this page.
-// `layout="centered2"`: the same design with the changes from the 7 Dec 2026
-// review against other gyms' sites, shown at /preview/home-2 for comparison.
-export async function HomePage({ locale, layout = "current" }: { locale: Locale; layout?: "current" | "mix" | "centered" | "centered2" }) {
+// `layout="centered2"` is the home page since 8 Dec 2026: the centred design
+// the owner picked, with the changes from the 7 Dec 2026 review against other
+// gyms' sites. `layout="classic"`: the home page before that, kept at
+// /preview/home-old so the owner can compare or go back. `layout="centered"`:
+// the first round of the centred design (/preview/home). `layout="mix"`: an
+// earlier trial (a gold line of key facts above the menu and the four zones as
+// cards under the hero).
+export async function HomePage({ locale, layout = "centered2" }: { locale: Locale; layout?: "classic" | "mix" | "centered" | "centered2" }) {
   const content = await getSiteContent(locale);
   if (layout === "centered2") {
     return (

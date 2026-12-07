@@ -158,7 +158,7 @@ export const results: Photo[] = [
   { src: result08, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Sammy ระยะเวลา 4 เดือน" },
 ];
 
-// ---- Second trial of the home page (/preview/home-2) ----
+// ---- Home page since 8 Dec 2026 (began as the trial at /preview/home-2) ----
 // Photos from the gym's own Facebook album of the floor, added on 7 Dec 2026.
 
 // The hero changes photo every few seconds. The first slide is the photo the
