@@ -649,7 +649,7 @@ export async function ProductPage({ locale, slug }: { locale: Locale; slug: stri
             {more.length > 0 && (
               <section className="mt-10 md:mt-14">
                 <h2 className="mb-5 text-[clamp(1.5rem,4.5vw,2.25rem)] font-bold leading-snug text-text-hi">{ui.morePhotos}</h2>
-                <ul className="grid gap-2.5 sm:grid-cols-2 md:gap-3.5 lg:grid-cols-3">
+                <ul className="grid items-start gap-2.5 sm:grid-cols-2 md:gap-3.5 lg:grid-cols-3">
                   {more.map((photo) => (
                     <li key={photo.path} className="overflow-hidden rounded-[3px] bg-white">
                       <a href={publicPhotoUrl(photo.path)} target="_blank" rel="noopener noreferrer" title={ui.openFullImage} className="block">
