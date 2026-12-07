@@ -6,11 +6,9 @@ const th = {
   htmlLang: "th",
   nav: { gym: "ยิม", trainers: "เทรนเนอร์", results: "ผลลัพธ์", community: "คอมมูนิตี้", location: "แผนที่", contact: "ติดต่อ" },
   navVideos: "คลิป",
-  navTools: "เครื่องมือ",
   toolsEyebrow: "TOOLS",
   toolsTitle: "เครื่องมือและคู่มือ",
   toolsDesc: "ใช้ได้ฟรี ไม่ต้องสมัครสมาชิก",
-  allTools: "ดูเครื่องมือทั้งหมด",
   openTool: "เปิด",
   backToTools: "เครื่องมือทั้งหมด",
   healthNote:
@@ -97,11 +95,9 @@ const en: typeof th = {
   htmlLang: "en",
   nav: { gym: "Gym", trainers: "Trainers", results: "Results", community: "Community", location: "Location", contact: "Contact" },
   navVideos: "Clips",
-  navTools: "Tools",
   toolsEyebrow: "TOOLS",
   toolsTitle: "Tools and guides",
   toolsDesc: "Free to use. No sign-up needed.",
-  allTools: "See all tools",
   openTool: "Open",
   backToTools: "All tools",
   healthNote:

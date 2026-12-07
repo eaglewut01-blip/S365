@@ -1,8 +1,10 @@
 import type { CSSProperties } from "react";
+import clsx from "clsx";
 import Link from "next/link";
 import type { SiteContent, SitePhoto } from "@/lib/site-content";
 import { gymJsonLd } from "@/lib/site-jsonld";
-import { gymStrip, heroSlides, storefront, wall, zonePhotosTrial } from "@/content/media";
+import { gymStrip, heroSlides, storefront, trainerSecondPhotos, wall, zonePhotosTrial } from "@/content/media";
+import { tools } from "@/content/tools";
 import { CenteredHeader, SHELL, Tag } from "./HomeCentered";
 import { HomeMotion } from "./HomeMotion";
 import { CtaLink } from "./primitives";
@@ -24,6 +26,12 @@ import { Ticker } from "./Ticker";
 // drifts past, and sections animate in as they are scrolled to (HomeMotion and
 // the "Trial home page" block in globals.css). All of it stops for visitors
 // who ask for reduced motion.
+//
+// Third pass (same day, from the owner): the tools and guides moved here from
+// the separate tools page and took the place of the class name chips; the
+// trainers, member results and community photos each became a row that slides
+// on its own, with the trainers three to a row; and a trainer who has a second,
+// playful photo swaps to it under the pointer or on a tap.
 
 const copy = {
   th: {
@@ -34,6 +42,9 @@ const copy = {
     facts: { area: "ตารางเมตร", trainers: "เทรนเนอร์ส่วนตัว", classes: "คลาสกลุ่ม" },
     stripLabel: "ภาพอุปกรณ์และมุมต่างๆ ในยิม",
     insideGym: "ภายในยิม S365 Fitness",
+    trainerStrip: "เทรนเนอร์ของ S365 Fitness",
+    swapPhoto: (name: string) => `สลับรูปของเทรนเนอร์ ${name}`,
+    communityStrip: "ภาพคอมมูนิตี้ของ S365 Fitness",
     scheduleLatest: "ตารางคลาสล่าสุด",
     scheduleUploaded: "อัปโหลดเมื่อ",
     scheduleEnlarge: "แตะภาพเพื่อดูขนาดใหญ่",
@@ -66,6 +77,9 @@ const copy = {
     facts: { area: "square metres", trainers: "personal trainers", classes: "group classes" },
     stripLabel: "Equipment and corners of the gym",
     insideGym: "Inside S365 Fitness",
+    trainerStrip: "S365 Fitness trainers",
+    swapPhoto: (name: string) => `Switch trainer ${name}'s photo`,
+    communityStrip: "S365 Fitness community photos",
     scheduleLatest: "Latest class timetable",
     scheduleUploaded: "uploaded",
     scheduleEnlarge: "Tap the image to enlarge.",
@@ -111,6 +125,58 @@ function MoreButton({ href, label, external }: { href: string; label: string; ex
   );
 }
 
+// A row that slides sideways on its own and loops without a seam: the items are
+// drawn twice, and the second set is hidden from screen readers and the keyboard.
+// `min`: repeat a short list until one set has at least this many tiles, so the
+// row never runs out on a wide screen. `render` gets `copy` for every repeat.
+// Visitors who ask for reduced motion get a row they swipe by hand instead.
+function SlideStrip<T>({
+  items,
+  label,
+  seconds,
+  min = 10,
+  reverse,
+  className,
+  render,
+}: {
+  items: T[];
+  label: string;
+  /** How long one full loop takes. */
+  seconds: number;
+  min?: number;
+  /** Slide to the right instead of the left. */
+  reverse?: boolean;
+  className?: string;
+  render: (item: T, i: number, copy: boolean) => React.ReactNode;
+}) {
+  if (items.length === 0) return null;
+  const set = Array.from({ length: Math.ceil(min / items.length) }, () => items).flat();
+  return (
+    <div
+      data-reveal
+      role="group"
+      aria-label={label}
+      className={clsx("photo-strip", reverse && "photo-strip-reverse", className)}
+      style={{ "--strip-duration": `${seconds}s` } as CSSProperties}
+    >
+      <div className="photo-strip-track flex w-max">
+        {[0, 1].map((half) => (
+          <ul key={half} className="flex shrink-0 gap-2 pr-2 md:gap-3.5 md:pr-3.5">
+            {set.map((item, i) => render(item, i, half === 1 || i >= items.length))}
+          </ul>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Width over height of a photo, for tiles that keep the photo's own shape.
+function shapeOf(photo: SitePhoto) {
+  const width = typeof photo.src === "string" ? photo.width : photo.src.width;
+  const height = typeof photo.src === "string" ? photo.height : photo.src.height;
+  return width && height ? Math.min(1.6, Math.max(0.7, width / height)) : 4 / 3;
+}
+
 // A full-width band: a darkened photo that drifts slower than the page, with centred text on top.
 function ParallaxBand({ photo, children, id }: { photo: SitePhoto; children: React.ReactNode; id?: string }) {
   return (
@@ -145,6 +211,9 @@ export function HomeCenteredV2({ content }: { content: SiteContent }) {
   const zonePhoto = (i: number) =>
     typeof photos.zones[i].src === "string" ? photos.zones[i] : localized(zonePhotosTrial[i], `${content.zones[i].title} zone at S365 Fitness`);
   const strip = gymStrip.map((photo) => localized(photo, c.insideGym));
+  // A repeat of a photo carries no description, so screen readers meet each photo once.
+  const silent = (photo: SitePhoto, copy: boolean): SitePhoto => (copy ? { ...photo, alt: "" } : photo);
+  const toolList = tools.filter((tool) => tool.ready !== false);
 
   const trainerLine = t["trainers.desc"].replaceAll("{count}", String(photos.trainers.length));
   const facts = [
@@ -298,20 +367,18 @@ export function HomeCenteredV2({ content }: { content: SiteContent }) {
           </p>
         </div>
 
-        {/* A strip of close-ups from around the floor. The second half repeats the first for a seamless loop. */}
-        <div data-reveal className="photo-strip mt-14 md:mt-20" role="group" aria-label={c.stripLabel}>
-          <div className="photo-strip-track flex w-max">
-            {[0, 1].map((half) => (
-              <ul key={half} aria-hidden={half === 1 ? true : undefined} className="flex shrink-0 gap-2 pr-2 md:gap-3.5 md:pr-3.5">
-                {strip.map((photo, i) => (
-                  <li key={i} className="relative h-[210px] w-[158px] shrink-0 overflow-hidden rounded-[4px] bg-panel md:h-[340px] md:w-[255px]">
-                    <SiteImage photo={half === 1 ? { ...photo, alt: "" } : photo} fill sizes="(min-width: 768px) 255px, 158px" className="object-cover" />
-                  </li>
-                ))}
-              </ul>
-            ))}
-          </div>
-        </div>
+        {/* A strip of close-ups from around the floor. */}
+        <SlideStrip
+          items={strip}
+          label={c.stripLabel}
+          seconds={70}
+          className="mt-14 md:mt-20"
+          render={(photo, i, copy) => (
+            <li key={i} aria-hidden={copy || undefined} className="relative h-[210px] w-[158px] shrink-0 overflow-hidden rounded-[4px] bg-panel md:h-[340px] md:w-[255px]">
+              <SiteImage photo={silent(photo, copy)} fill sizes="(min-width: 768px) 255px, 158px" className="object-cover" />
+            </li>
+          )}
+        />
 
         {(classes.items.length > 0 || classes.schedule) && (
           <div className={`${SHELL} mt-16 md:mt-24`}>
@@ -334,59 +401,127 @@ export function HomeCenteredV2({ content }: { content: SiteContent }) {
                 </figcaption>
               </figure>
             )}
-            <ul data-stagger="pop" className="mx-auto mt-8 flex max-w-[900px] flex-wrap justify-center gap-2.5">
-              {classes.items.map((name) => (
-                <li
-                  key={name}
-                  data-stagger-item
-                  className="rounded-full border border-volt/45 px-4 py-2 text-[14.5px] text-text-hi transition-colors duration-200 hover:bg-volt hover:text-volt-ink md:px-5 md:text-[16px]"
-                >
-                  {name}
+          </div>
+        )}
+
+        {/* Tools and guides, where the class names used to be listed. The separate tools page was taken down. */}
+        {toolList.length > 0 && (
+          <div id="tools" className={`${SHELL} mt-12 scroll-mt-24 md:mt-16`}>
+            <div data-reveal className="text-center">
+              <Tag>{ui.toolsEyebrow}</Tag>
+              <h2 className="mt-1 text-[clamp(1.6rem,5.5vw,2.5rem)] font-bold leading-[1.2] text-text-hi">{ui.toolsTitle}</h2>
+              <p className="mt-2 text-[15.5px] font-light text-[#cfcdc5] md:text-[16.5px]">{ui.toolsDesc}</p>
+            </div>
+            <ul
+              data-stagger
+              className={clsx(
+                "mt-7 grid grid-cols-2 gap-2 md:gap-3.5",
+                toolList.length === 4 ? "lg:grid-cols-4" : toolList.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-3"
+              )}
+            >
+              {toolList.map((tool, i) => (
+                // An odd card out takes the full row on phones.
+                <li key={tool.id} data-stagger-item className={clsx(toolList.length % 2 === 1 && i === toolList.length - 1 && "col-span-2 lg:col-span-1")}>
+                  <Link
+                    href={localizedPath(locale, tool.path)}
+                    className="group flex h-full flex-col rounded-[4px] border border-white/[0.09] bg-panel p-4 no-underline transition-colors duration-300 hover:border-volt md:p-5"
+                  >
+                    <span className="font-heading text-[13px] tracking-[0.22em] text-volt md:text-[14px]">{tool.tag}</span>
+                    <h3 className="mt-1 text-[1.05rem] font-semibold leading-snug text-text-hi md:text-[1.2rem]">{tool.title[locale]}</h3>
+                    <span className="mt-1.5 block text-[13px] font-light leading-relaxed text-text-lo md:text-[14.5px]">{tool.desc[locale]}</span>
+                    <span aria-hidden className="mt-auto block pt-4">
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="size-5 fill-none stroke-volt stroke-2 transition-transform duration-300 group-hover:translate-x-1.5 motion-reduce:transition-none"
+                      >
+                        <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>
-            {classes.note.trim() && (
-              <p data-reveal className="mx-auto mt-6 max-w-2xl text-center text-[15px] font-light leading-relaxed text-text-lo">
-                {classes.note}
-              </p>
-            )}
           </div>
         )}
       </section>
 
       {/* Trainers */}
       <section id="trainers" className="scroll-mt-20 pb-16 md:pb-28">
-        <div className={SHELL}>
-          <div data-reveal>
-            <CenteredHeader tag="TRAINERS" title={t["trainers.title"]}>
-              {trainerLine}
-            </CenteredHeader>
-          </div>
-          <ul data-stagger className="mt-10 grid grid-cols-2 gap-2 md:mt-12 md:grid-cols-4 md:gap-3.5">
-            {photos.trainers.map((trainer, i) => (
-              <li key={i} data-stagger-item className="group relative overflow-hidden rounded-[4px] bg-panel">
-                <SiteImage
-                  photo={trainer}
-                  sizes="(min-width: 1280px) 290px, (min-width: 768px) 25vw, 50vw"
-                  className="aspect-[3/4] h-auto w-full object-cover object-[50%_18%] transition-transform duration-700 ease-out group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-                />
-                <div aria-hidden className="tile-shade absolute inset-0" />
-                <div className="absolute inset-x-2 bottom-3 text-center md:bottom-4">
-                  {trainer.title && (
-                    <p className="font-heading text-[22px] tracking-[0.14em] text-text-hi transition-colors duration-300 group-hover:text-volt md:text-[26px]">
-                      {trainer.title.toUpperCase()}
-                    </p>
-                  )}
-                  {/* The speciality the owner typed for this trainer in the back office, when there is one. */}
-                  {trainer.caption && <p className="mt-0.5 text-[12.5px] font-light leading-snug text-[#d6d4cc] md:text-[14px]">{trainer.caption}</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p data-reveal className="mt-8 text-center">
-            <MoreButton href={localizedPath(locale, "/trainers")} label={ui.seeMore} />
-          </p>
+        <div data-reveal className={SHELL}>
+          <CenteredHeader tag="TRAINERS" title={t["trainers.title"]}>
+            {trainerLine}
+          </CenteredHeader>
         </div>
+        {/* Three large tiles to a row on a desktop (two on a tablet, one and a bit on a phone), sliding through every trainer. */}
+        <div className="mx-auto mt-10 max-w-[1480px] px-5 md:mt-12 md:px-8">
+          <div className="@container overflow-hidden rounded-[4px]">
+            <SlideStrip
+              items={photos.trainers}
+              min={6}
+              label={c.trainerStrip}
+              seconds={Math.max(6, photos.trainers.length) * 9}
+              render={(trainer, i, copy) => {
+                const name = trainer.title ?? "";
+                // A second, playful photo for this trainer, when the gym has given one.
+                const second = trainerSecondPhotos[name.trim().toLowerCase()];
+                const tile = (
+                  <>
+                    <SiteImage
+                      photo={silent(trainer, copy)}
+                      sizes="(min-width: 1024px) 470px, (min-width: 640px) 50vw, 80vw"
+                      className="aspect-[3/4] h-auto w-full object-cover object-[50%_18%] transition-transform duration-700 ease-out group-hover:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                    />
+                    {second && (
+                      // Shown under the pointer, after a tap on a touch screen, or while the tile has keyboard focus.
+                      <SiteImage
+                        photo={silent(localized(second, `Trainer ${name} at S365 Fitness`), copy)}
+                        fill
+                        sizes="(min-width: 1024px) 470px, (min-width: 640px) 50vw, 80vw"
+                        className="object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none [@media(hover:none)]:group-has-[:checked]:opacity-100"
+                      />
+                    )}
+                    <div aria-hidden className="tile-shade absolute inset-0" />
+                    {second && (
+                      <span aria-hidden className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-black/55 md:right-4 md:top-4">
+                        <svg viewBox="0 0 24 24" className="size-[18px] fill-none stroke-volt stroke-2">
+                          <path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </span>
+                    )}
+                    <div className="absolute inset-x-2 bottom-4 text-center md:bottom-6">
+                      {name && (
+                        <p className="font-heading text-[28px] leading-none tracking-[0.14em] text-text-hi transition-colors duration-300 group-hover:text-volt md:text-[36px]">
+                          {name.toUpperCase()}
+                        </p>
+                      )}
+                      {/* The speciality the owner typed for this trainer in the back office, when there is one. */}
+                      {trainer.caption && <p className="mt-1.5 text-[13.5px] font-light leading-snug text-[#d6d4cc] md:text-[15.5px]">{trainer.caption}</p>}
+                    </div>
+                  </>
+                );
+                return (
+                  <li
+                    key={i}
+                    aria-hidden={copy || undefined}
+                    className="group relative w-[80cqw] shrink-0 overflow-hidden rounded-[4px] bg-panel sm:w-[calc((100cqw-8px)/2)] md:w-[calc((100cqw-14px)/2)] lg:w-[calc((100cqw-28px)/3)]"
+                  >
+                    {second ? (
+                      <label className="block cursor-pointer">
+                        <input type="checkbox" tabIndex={copy ? -1 : undefined} aria-label={c.swapPhoto(name)} className="sr-only" />
+                        {tile}
+                      </label>
+                    ) : (
+                      tile
+                    )}
+                  </li>
+                );
+              }}
+            />
+          </div>
+        </div>
+        <p data-reveal className="mt-8 text-center">
+          <MoreButton href={localizedPath(locale, "/trainers")} label={ui.seeMore} />
+        </p>
       </section>
 
       {/* Member results */}
@@ -397,27 +532,28 @@ export function HomeCenteredV2({ content }: { content: SiteContent }) {
               {t["results.desc"]}
             </CenteredHeader>
           </div>
-          {/* Phones: swipe sideways so each poster stays readable. Desktop: the first four in a row. */}
-          <ul
-            data-stagger
-            tabIndex={0}
-            aria-label={ui.resultsListLabel}
-            className="mx-auto mt-10 flex max-w-[1240px] snap-x snap-mandatory scroll-pl-5 gap-2.5 overflow-x-auto px-5 pb-4 [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin] md:mt-12 md:grid md:grid-cols-4 md:gap-3.5 md:overflow-visible md:px-8 md:pb-0"
-          >
-            {photos.results.slice(0, 4).map((result, i) => (
-              <li key={i} data-stagger-item className="w-[78vw] max-w-[380px] shrink-0 snap-start overflow-hidden rounded-[4px] md:w-auto md:max-w-none">
+          {/* Every poster in a row that slides the other way from the trainers; it stops under the pointer so a poster can be read. */}
+          <SlideStrip
+            items={photos.results}
+            label={ui.resultsListLabel}
+            seconds={Math.max(10, photos.results.length) * 7}
+            reverse
+            className="mt-10 md:mt-12"
+            render={(result, i, copy) => (
+              <li key={i} aria-hidden={copy || undefined} className="w-[72vw] max-w-[330px] shrink-0 overflow-hidden rounded-[4px] bg-panel md:w-[330px]">
                 <a
                   href={typeof result.src === "string" ? result.src : result.src.src}
                   target="_blank"
                   rel="noopener noreferrer"
                   title={ui.openFullImage}
+                  tabIndex={copy ? -1 : undefined}
                   className="block transition duration-300 hover:brightness-110"
                 >
-                  <SiteImage photo={result} sizes="(min-width: 1280px) 290px, (min-width: 768px) 25vw, 78vw" className="h-auto w-full" />
+                  <SiteImage photo={silent(result, copy)} sizes="(min-width: 768px) 330px, 72vw" className="h-auto w-full" />
                 </a>
               </li>
-            ))}
-          </ul>
+            )}
+          />
           <p data-reveal className="mt-8 flex flex-col items-center justify-center gap-3 px-5 sm:flex-row">
             <MoreButton href={localizedPath(locale, "/results")} label={c.allResults} />
             <MoreButton href={t["location.map_url"]} label={c.reviews} external />
@@ -445,25 +581,27 @@ export function HomeCenteredV2({ content }: { content: SiteContent }) {
               </h2>
               <p className="mx-auto mt-3 max-w-[640px] text-[16px] font-light leading-relaxed text-pretty text-[#cfcdc5] md:text-[17.5px]">{t["community.desc"]}</p>
             </div>
-            <ul className="mt-10 grid grid-cols-2 gap-2 md:mt-12 md:h-[460px] md:grid-cols-[1.35fr_1fr_1fr] md:gap-3.5">
-              {photos.community.slice(0, 3).map((photo, i) => (
-                <li
-                  key={i}
-                  data-clip
-                  className={
-                    i === 0
-                      ? "relative col-span-2 aspect-[3/2] overflow-hidden rounded-[4px] md:col-span-1 md:aspect-auto"
-                      : "relative aspect-[3/4] overflow-hidden rounded-[4px] md:aspect-auto"
-                  }
-                >
-                  <SiteImage photo={photo} fill sizes="(min-width: 1280px) 620px, (min-width: 768px) 50vw, 100vw" className="object-cover" />
-                </li>
-              ))}
-            </ul>
-            <p data-reveal className="mt-8 text-center">
-              <MoreButton href={localizedPath(locale, "/community")} label={ui.seeMore} />
-            </p>
           </div>
+          {/* Every community photo in a sliding row; each tile keeps the shape of its photo. */}
+          <SlideStrip
+            items={photos.communityAll.length > 0 ? photos.communityAll : photos.community}
+            label={c.communityStrip}
+            seconds={Math.max(10, photos.communityAll.length) * 8}
+            className="mt-10 md:mt-12"
+            render={(photo, i, copy) => (
+              <li
+                key={i}
+                aria-hidden={copy || undefined}
+                className="relative h-[260px] shrink-0 overflow-hidden rounded-[4px] bg-panel md:h-[440px]"
+                style={{ aspectRatio: shapeOf(photo) }}
+              >
+                <SiteImage photo={silent(photo, copy)} fill sizes="(min-width: 768px) 660px, 400px" className="object-cover" />
+              </li>
+            )}
+          />
+          <p data-reveal className="mt-8 text-center">
+            <MoreButton href={localizedPath(locale, "/community")} label={ui.seeMore} />
+          </p>
         </section>
       )}
 

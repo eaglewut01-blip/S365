@@ -320,7 +320,12 @@ a:focus-visible,
   }
 
   .photo-strip-track {
-    animation: ticker 70s linear infinite;
+    animation: ticker var(--strip-duration, 70s) linear infinite;
+  }
+
+  /* The same loop played backwards: the row slides to the right. */
+  .photo-strip-reverse .photo-strip-track {
+    animation-direction: reverse;
   }
 
   .photo-strip:hover .photo-strip-track,

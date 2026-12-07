@@ -17,7 +17,6 @@ export function navLinks(content: SiteContent) {
     { path: "/gym", label: ui.nav.gym, also: ["/community"] },
     { path: "/trainers", label: ui.nav.trainers },
     { path: "/results", label: ui.nav.results },
-    { path: "/tools", label: ui.navTools, also: ["/guides", "/machines"] },
     ...(has.videos ? [{ path: "/videos", label: ui.navVideos }] : []),
     ...(has.articles ? [{ path: "/articles", label: ui.navArticles }] : []),
     ...(has.shop ? [{ path: "/shop", label: ui.navShop }] : []),

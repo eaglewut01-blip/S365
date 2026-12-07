@@ -15,6 +15,7 @@ export interface GuideItem {
 }
 
 // Item 5: basic exercises that need no equipment.
+// Not shown since 7 Dec 2026, when the owner took the home exercises page down; kept in case it returns.
 export const homeExercises: GuideItem[] = [
   {
     id: "squat",

@@ -13,11 +13,9 @@ const paths = [
   "/videos",
   "/community",
   "/contact",
-  "/tools",
   "/tools/bmi",
   "/tools/workout-plan",
   "/tools/crowd",
-  "/guides/home-workout",
   "/guides/pre-workout-stretching",
   "/guides/stretching",
 ];

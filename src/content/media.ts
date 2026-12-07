@@ -9,6 +9,7 @@ import boy from "@/assets/site/trainers/boy.jpg";
 import jame from "@/assets/site/trainers/jame.jpg";
 import jeeno from "@/assets/site/trainers/jeeno.jpg";
 import loma from "@/assets/site/trainers/loma.jpg";
+import lomaFun from "@/assets/site/trainers/loma-fun.jpg";
 import pure from "@/assets/site/trainers/pure.jpg";
 import sammy from "@/assets/site/trainers/sammy.jpg";
 import tar from "@/assets/site/trainers/tar.jpg";
@@ -85,6 +86,12 @@ export const trainers: (Photo & { name: string })[] = [
   { name: "Sammy", src: sammy, alt: "PT Sammy กำลังเหวี่ยงแบตเทิลโรป" },
   { name: "Tar", src: tar, alt: "PT Tar ยืนกอดอกหน้าแร็ก" },
 ];
+
+// A second, more playful photo of a trainer, keyed by the trainer's name in lower case.
+// The trial home page swaps to it while the trainer's tile is hovered, or when it is tapped on a phone.
+export const trainerSecondPhotos: Record<string, Photo> = {
+  loma: { src: lomaFun, alt: "PT Loma ย่อตัวสควอตโดยมีบาร์เบลล์พาดบ่า", position: "50% 35%" },
+};
 
 export const gymPhotos: Photo[] = [
   { src: gymDumbbells, alt: "ชั้นวางดัมเบลล์เรียงยาวในโซนฟรีเวท" },

@@ -26,7 +26,7 @@ export async function SubPage({
   eyebrow: string;
   title: string;
   intro?: string;
-  /** Show a link back to the tools list above the title. */
+  /** Show a link back to the tools list (a section of the home page) above the title. */
   back?: boolean;
   /** Show the general health disclaimer under the content. */
   healthNote?: boolean;
@@ -45,7 +45,7 @@ export async function SubPage({
       <main className="pt-[76px] md:pt-[88px]">
         <Container className={sections ? "pb-10 pt-10 md:pb-14 md:pt-16" : "pb-16 pt-10 md:pb-24 md:pt-16"}>
           {back && (
-            <a href={localizedPath(locale, "/tools")} className="text-sm text-text-lo transition hover:text-volt">
+            <a href={`${localizedPath(locale, "")}#tools`} className="text-sm text-text-lo transition hover:text-volt">
               ← {ui.backToTools}
             </a>
           )}

@@ -18,12 +18,14 @@ try {
 
 const nextConfig: NextConfig = {
   images: { remotePatterns },
-  // The meal planner page was taken down; send old links to the tools list.
+  // Pages that were taken down (the meal planner, then on 7 Dec 2026 the tools
+  // list and the home exercises guide): send old links to the tools on the home page.
   async redirects() {
-    return [
-      { source: "/tools/meal-plan", destination: "/tools", permanent: false },
-      { source: "/en/tools/meal-plan", destination: "/en/tools", permanent: false },
-    ];
+    const gone = ["/tools", "/tools/meal-plan", "/guides/home-workout"];
+    return gone.flatMap((source) => [
+      { source, destination: "/#tools", permanent: false },
+      { source: `/en${source}`, destination: "/en#tools", permanent: false },
+    ]);
   },
 };
 

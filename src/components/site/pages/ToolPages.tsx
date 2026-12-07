@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { guideIntro, homeExercises, stretches, warmups } from "@/content/guides";
+import { guideIntro, stretches, warmups } from "@/content/guides";
 import { SITE_NAME } from "@/content/site";
 import type { SiteContent } from "@/lib/site-content";
 import type { Locale } from "@/content/site-texts";
@@ -34,15 +34,7 @@ function Frame({
 }) {
   const page = toolPages[id];
   return (
-    <SubPage
-      locale={locale}
-      path={page.path}
-      eyebrow={page.eyebrow}
-      title={page.title[locale]}
-      intro={page.intro[locale]}
-      back={id !== "hub"}
-      healthNote={id !== "hub"}
-    >
+    <SubPage locale={locale} path={page.path} eyebrow={page.eyebrow} title={page.title[locale]} intro={page.intro[locale]} back healthNote>
       {children}
     </SubPage>
   );
@@ -82,14 +74,6 @@ export function ToolCards({ locale, readyOnly }: { locale: Locale; readyOnly?: b
   );
 }
 
-export function ToolsHubPage({ locale }: { locale: Locale }) {
-  return (
-    <Frame locale={locale} id="hub">
-      <ToolCards locale={locale} />
-    </Frame>
-  );
-}
-
 export function BmiPage({ locale }: { locale: Locale }) {
   return (
     <Frame locale={locale} id="bmi">
@@ -102,14 +86,6 @@ export function WorkoutPlanPage({ locale }: { locale: Locale }) {
   return (
     <Frame locale={locale} id="workout">
       {(content) => <WorkoutPlanner locale={locale} lineId={content.contact.lineId} lineHref={content.contact.lineHref} />}
-    </Frame>
-  );
-}
-
-export function HomeWorkoutPage({ locale }: { locale: Locale }) {
-  return (
-    <Frame locale={locale} id="home">
-      <GuideList locale={locale} rules={guideIntro.home.rules[locale]} items={homeExercises} />
     </Frame>
   );
 }
