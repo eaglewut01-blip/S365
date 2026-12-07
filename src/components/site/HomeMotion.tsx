@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -23,6 +23,22 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 // only, entrances ease out, a group finishes within about half a second.
 export function HomeMotion({ children }: { children: React.ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
+
+  // Phones: while the hero's own buttons are on screen, the bar fixed to the
+  // bottom (MobileCtaBar) steps aside, so it never lies on top of them.
+  useEffect(() => {
+    const buttons = root.current?.querySelector("[data-hero-cta]");
+    if (!buttons || typeof IntersectionObserver === "undefined") return;
+    const html = document.documentElement;
+    const observer = new IntersectionObserver(([entry]) => {
+      html.setAttribute("data-hero-cta", entry.isIntersecting ? "on" : "off");
+    });
+    observer.observe(buttons);
+    return () => {
+      observer.disconnect();
+      html.removeAttribute("data-hero-cta");
+    };
+  }, []);
 
   useGSAP(
     () => {

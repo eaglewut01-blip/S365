@@ -348,3 +348,24 @@ a:focus-visible,
     }
   }
 }
+
+/* Phones, home page: while the hero's own buttons are on screen, the bar at the
+   bottom steps aside so that it does not cover them (HomeMotion sets the attribute). */
+.mobile-cta-bar {
+  transition: transform 0.25s ease-out, visibility 0.25s;
+}
+html[data-hero-cta="on"] .mobile-cta-bar {
+  transform: translateY(100%);
+  visibility: hidden;
+}
+/* Before the page script has run, so the bar does not flash on load. A rule of
+   its own: a browser without :has() drops it and keeps the rule above. */
+html:not([data-hero-cta]):has(main [data-hero-cta]) .mobile-cta-bar {
+  transform: translateY(100%);
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-cta-bar {
+    transition: none;
+  }
+}

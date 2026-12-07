@@ -318,7 +318,7 @@ export function HomeCenteredV2({ content }: { content: SiteContent }) {
           >
             {c.offer}
           </p>
-          <div className="rise mt-4 flex flex-col justify-center gap-3 sm:flex-row" style={cssVar("--rise", 5)}>
+          <div data-hero-cta className="rise mt-4 flex flex-col justify-center gap-3 sm:flex-row" style={cssVar("--rise", 5)}>
             <CtaLink href={offerHref} external className="cta-shine">
               {c.offerCta}
             </CtaLink>
