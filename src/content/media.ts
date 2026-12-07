@@ -5,14 +5,19 @@ import wallWide from "@/assets/site/hero/wall-wide.jpg";
 import storefrontDusk from "@/assets/site/hero/storefront.jpg";
 
 import aun from "@/assets/site/trainers/aun.jpg";
+import aunFun from "@/assets/site/trainers/aun-fun.jpg";
 import boy from "@/assets/site/trainers/boy.jpg";
 import jame from "@/assets/site/trainers/jame.jpg";
+import jameFun from "@/assets/site/trainers/jame-fun.jpg";
 import jeeno from "@/assets/site/trainers/jeeno.jpg";
+import jeenoFun from "@/assets/site/trainers/jeeno-fun.jpg";
 import loma from "@/assets/site/trainers/loma.jpg";
 import lomaFun from "@/assets/site/trainers/loma-fun.jpg";
 import pure from "@/assets/site/trainers/pure.jpg";
 import sammy from "@/assets/site/trainers/sammy.jpg";
+import sammyFun from "@/assets/site/trainers/sammy-fun.jpg";
 import tar from "@/assets/site/trainers/tar.jpg";
+import tarFun from "@/assets/site/trainers/tar-fun.jpg";
 
 import gymWallFloor from "@/assets/site/gym/wall-floor.jpg";
 import gymDumbbells from "@/assets/site/gym/dumbbells.jpg";
@@ -90,7 +95,12 @@ export const trainers: (Photo & { name: string })[] = [
 // A second, more playful photo of a trainer, keyed by the trainer's name in lower case.
 // The trial home page swaps to it while the trainer's tile is hovered, or when it is tapped on a phone.
 export const trainerSecondPhotos: Record<string, Photo> = {
+  aun: { src: aunFun, alt: "PT Aun ก้มยกบาร์เบลล์จากพื้น" },
+  jame: { src: jameFun, alt: "PT Jame ยกบาร์เบลล์ขึ้นจากพื้น คาดแผ่นรองหน้าท้อง" },
+  jeeno: { src: jeenoFun, alt: "PT Jeeno กางแขนดึงสายเคเบิลสองข้าง" },
   loma: { src: lomaFun, alt: "PT Loma ย่อตัวสควอตโดยมีบาร์เบลล์พาดบ่า", position: "50% 35%" },
+  sammy: { src: sammyFun, alt: "PT Sammy ยิ้มขณะยกดัมเบลล์หน้าผนังตัวเลข" },
+  tar: { src: tarFun, alt: "PT Tar นั่งยกดัมเบลล์ ใส่หูฟัง" },
 };
 
 export const gymPhotos: Photo[] = [
