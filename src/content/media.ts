@@ -60,6 +60,8 @@ import result08 from "@/assets/site/results/result-08.jpg";
 export interface Photo {
   src: StaticImageData;
   alt: string;
+  /** Result posters: the trainer who ran the programme. The results page groups posters by it. */
+  title?: string;
   /** CSS object-position for cropped tiles, when the subject is off-centre. */
   position?: string;
 }
@@ -148,14 +150,14 @@ export const eventPhotos: Photo[] = [
 ];
 
 export const results: Photo[] = [
-  { src: result01, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Jeeno ระยะเวลา 4 เดือน" },
-  { src: result02, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Sammy น้ำหนักจาก 130 เหลือ 121 กิโลกรัม" },
-  { src: result03, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Aun ตั้งแต่เดือนที่ 2 ถึงเดือนที่ 8" },
-  { src: result04, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Boy ระยะเวลา 3 เดือน" },
-  { src: result05, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Boy ระยะเวลา 3 เดือน" },
-  { src: result06, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Jeeno ระยะเวลา 6 เดือน" },
-  { src: result07, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Jeeno ระยะเวลา 8 เดือน" },
-  { src: result08, alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Sammy ระยะเวลา 4 เดือน" },
+  { src: result01, title: "Jeeno", alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Jeeno ระยะเวลา 4 เดือน" },
+  { src: result02, title: "Sammy", alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Sammy น้ำหนักจาก 130 เหลือ 121 กิโลกรัม" },
+  { src: result03, title: "Aun", alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Aun ตั้งแต่เดือนที่ 2 ถึงเดือนที่ 8" },
+  { src: result04, title: "Boy", alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Boy ระยะเวลา 3 เดือน" },
+  { src: result05, title: "Boy", alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Boy ระยะเวลา 3 เดือน" },
+  { src: result06, title: "Jeeno", alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Jeeno ระยะเวลา 6 เดือน" },
+  { src: result07, title: "Jeeno", alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Jeeno ระยะเวลา 8 เดือน" },
+  { src: result08, title: "Sammy", alt: "ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT Sammy ระยะเวลา 4 เดือน" },
 ];
 
 // ---- Home page since 8 Dec 2026 (began as the trial at /preview/home-2) ----

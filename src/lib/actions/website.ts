@@ -194,7 +194,7 @@ export async function importBuiltInPhotos(section: PhotoSection): Promise<Action
     hero: [{ ...wall, title: undefined }],
     trainers: trainers.map((trainer) => ({ ...trainer, title: trainer.name })),
     zones: zonePhotos.map((photo) => ({ ...photo, title: undefined })),
-    results: results.map((photo) => ({ ...photo, title: undefined })),
+    results: results.map((photo) => ({ ...photo, title: photo.title })),
     community: communityHighlights.map((photo) => ({ ...photo, title: undefined })),
     schedule: [],
   }[section];

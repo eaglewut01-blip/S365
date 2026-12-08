@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SITE_NAME } from "@/content/site";
 import type { Locale, TextKey } from "@/content/site-texts";
-import { getSiteContent, type SitePhoto } from "@/lib/site-content";
+import { getSiteContent, trainerName, type SitePhoto } from "@/lib/site-content";
 import { Classes } from "../Classes";
 import { Contact } from "../Contact";
 import { Location } from "../Location";
@@ -129,25 +129,131 @@ export async function TrainersPage({ locale }: { locale: Locale }) {
   );
 }
 
+interface ResultGroup {
+  /** Anchor on the page, e.g. "pt-jeeno". */
+  id: string;
+  /** Trainer name in capitals, or null for posters without a trainer name. */
+  name: string | null;
+  portrait?: SitePhoto;
+  items: SitePhoto[];
+}
+
+// Result posters grouped by the trainer named on each one (the photo's name
+// field in the back office). Groups follow the order of the trainers list;
+// posters without a name come last.
+function groupResults(results: SitePhoto[], trainers: SitePhoto[]): ResultGroup[] {
+  const keyOf = (name: string) => trainerName(name).toLowerCase();
+  const trainerKeys = trainers.map((trainer) => (trainer.title ? keyOf(trainer.title) : ""));
+  const named = new Map<string, ResultGroup>();
+  const unnamed: SitePhoto[] = [];
+
+  for (const result of results) {
+    const key = result.title ? keyOf(result.title) : "";
+    if (!key) {
+      unnamed.push(result);
+      continue;
+    }
+    let group = named.get(key);
+    if (!group) {
+      const slug = key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      group = {
+        id: slug ? `pt-${slug}` : `trainer-${named.size + 1}`,
+        name: trainerName(result.title!).toUpperCase(),
+        portrait: trainers[trainerKeys.indexOf(key)],
+        items: [],
+      };
+      named.set(key, group);
+    }
+    group.items.push(result);
+  }
+
+  const rank = (key: string) => (trainerKeys.includes(key) ? trainerKeys.indexOf(key) : trainerKeys.length);
+  const groups = [...named.entries()].sort(([a], [b]) => rank(a) - rank(b)).map(([, group]) => group);
+  if (unnamed.length > 0) groups.push({ id: "more-results", name: null, items: unnamed });
+  return groups;
+}
+
+function ResultGrid({ items, openLabel }: { items: SitePhoto[]; openLabel: string }) {
+  return (
+    <ul className="grid gap-2.5 sm:grid-cols-2 md:gap-3.5 lg:grid-cols-3">
+      {items.map((result, i) => (
+        <li key={i} className="overflow-hidden rounded-[3px]">
+          <a
+            href={typeof result.src === "string" ? result.src : result.src.src}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={openLabel}
+            className="block transition hover:brightness-110"
+          >
+            <SiteImage photo={result} sizes="(min-width: 1280px) 390px, (min-width: 640px) 50vw, 100vw" className="h-auto w-full" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export async function ResultsPage({ locale }: { locale: Locale }) {
   const content = await getSiteContent(locale);
+  const { ui } = content;
+  const groups = groupResults(content.photos.results, content.photos.trainers);
+  const byTrainer = groups.some((group) => group.name);
+  const count = (n: number) => `${n} ${n === 1 ? ui.resultsCountOne : ui.resultsCountMany}`;
+
   return (
     <SubPage locale={locale} path="/results" eyebrow={pages.results.eyebrow} title={content.t["results.title"]} intro={content.t["results.desc"]}>
-      <ul className="grid gap-2.5 sm:grid-cols-2 md:gap-3.5 lg:grid-cols-3">
-        {content.photos.results.map((result, i) => (
-          <li key={i} className="overflow-hidden rounded-[3px]">
-            <a
-              href={typeof result.src === "string" ? result.src : result.src.src}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={content.ui.openFullImage}
-              className="block transition hover:brightness-110"
-            >
-              <SiteImage photo={result} sizes="(min-width: 1280px) 390px, (min-width: 640px) 50vw, 100vw" className="h-auto w-full" />
-            </a>
-          </li>
-        ))}
-      </ul>
+      {!byTrainer ? (
+        <ResultGrid items={content.photos.results} openLabel={ui.openFullImage} />
+      ) : (
+        <>
+          {groups.length > 1 && (
+            <nav aria-label={ui.resultsByTrainer} className="mb-10 md:mb-14">
+              <p className="text-sm font-light text-text-lo">{ui.resultsByTrainer}</p>
+              <ul className="mt-3 flex flex-wrap gap-2.5">
+                {groups.map((group) => (
+                  <li key={group.id}>
+                    <a
+                      href={`#${group.id}`}
+                      className="flex min-h-11 items-center gap-2.5 rounded-[3px] border border-white/[0.16] px-4 text-text-hi transition hover:border-volt hover:text-volt"
+                    >
+                      {group.name ? (
+                        <span className="font-heading text-[19px] leading-none tracking-[0.08em]">PT {group.name}</span>
+                      ) : (
+                        <span className="text-[15px]">{ui.resultsOther}</span>
+                      )}
+                      <span className="rounded-full bg-white/[0.1] px-2 py-0.5 font-body text-xs font-semibold text-text-lo">{group.items.length}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
+          <div className="space-y-14 md:space-y-20">
+            {groups.map((group) => (
+              <section key={group.id} id={group.id} aria-labelledby={`${group.id}-title`} className="scroll-mt-24 md:scroll-mt-28">
+                <header className="mb-5 flex items-center gap-4 border-b border-white/[0.12] pb-4 md:mb-7">
+                  {group.portrait && (
+                    <SiteImage photo={{ ...group.portrait, alt: "" }} sizes="64px" className="h-14 w-14 shrink-0 rounded-full object-cover object-[50%_18%] md:h-16 md:w-16" />
+                  )}
+                  <h2 id={`${group.id}-title`} className="min-w-0">
+                    {group.name ? (
+                      <span className="flex items-baseline gap-2 font-heading text-4xl leading-none tracking-[0.06em] text-text-hi md:text-5xl">
+                        <span className="text-[0.5em] tracking-[0.2em] text-volt">PT</span>
+                        {group.name}
+                      </span>
+                    ) : (
+                      <span className="text-2xl font-bold text-text-hi">{ui.resultsOther}</span>
+                    )}
+                  </h2>
+                  <p className="ml-auto shrink-0 font-light text-text-lo">{count(group.items.length)}</p>
+                </header>
+                <ResultGrid items={group.items} openLabel={ui.openFullImage} />
+              </section>
+            ))}
+          </div>
+        </>
+      )}
     </SubPage>
   );
 }

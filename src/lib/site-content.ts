@@ -143,6 +143,11 @@ function toSitePhoto(row: PhotoRow, fallbackAlt: string): SitePhoto {
   };
 }
 
+/** A trainer's name as typed in the back office, without a leading "PT". */
+export function trainerName(name: string) {
+  return name.replace(/^pt\.?\s+/i, "").trim();
+}
+
 // English alt text for the built-in photos, whose own descriptions are written in Thai.
 function withEnglishAlt(photos: SitePhoto[], describe: (photo: SitePhoto, index: number) => string): SitePhoto[] {
   return photos.map((photo, i) => (typeof photo.src === "string" ? photo : { ...photo, alt: describe(photo, i) }));
@@ -249,7 +254,9 @@ export const getSiteContent = cache(async (locale: Locale = "th"): Promise<SiteC
       trainers: localized(trainers, (photo) => `Trainer ${photo.title ?? ""} at S365 Fitness`.replace(/\s+/g, " ")),
       zones: localized(zonePhotoList, (_, i) => `${zoneTitles[i]} zone at S365 Fitness`),
       results: localized(
-        pick("results", defaultResults, () => "ผลลัพธ์ก่อนและหลังของสมาชิก S365 Fitness"),
+        pick("results", defaultResults, (row) =>
+          row.title?.trim() ? `ผลลัพธ์ก่อนและหลังของสมาชิก โปรแกรมโดย PT ${trainerName(row.title)}` : "ผลลัพธ์ก่อนและหลังของสมาชิก S365 Fitness"
+        ),
         () => "Before and after result of an S365 Fitness member"
       ),
       community: localized(
