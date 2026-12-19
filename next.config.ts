@@ -18,6 +18,24 @@ try {
 
 const nextConfig: NextConfig = {
   images: { remotePatterns },
+  poweredByHeader: false,
+  // Basic protection on every page: no other site may show these pages inside
+  // a frame (a trick to make staff click buttons without knowing), browsers
+  // must not guess file types, and links to other sites carry only the domain.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "geolocation=(), microphone=(), payment=()" },
+        ],
+      },
+    ];
+  },
   // Pages that were taken down (the meal planner, then on 7 Dec 2026 the tools
   // list and the home exercises guide): send old links to the tools on the home page.
   async redirects() {

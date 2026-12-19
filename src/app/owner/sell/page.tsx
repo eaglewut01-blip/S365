@@ -29,15 +29,28 @@ export default async function SellPage() {
     supabase.from("profiles").select("*").eq("branch_id", branchId).in("role", ["owner", "staff", "trainer"]).order("full_name"),
   ]);
 
+  // Packages failing is shown by the sale screen itself (missingTables).
+  const errors = [customers.error && `รายชื่อลูกค้า: ${customers.error.message}`, team.error && `ทีมงาน: ${team.error.message}`].filter(Boolean);
+
   return (
-    <SellClient
-      nextCode={await nextMemberCode(supabase, branchId)}
-      customers={customers.data}
-      packages={(packages.data ?? []) as Package[]}
-      team={((team.data ?? []) as Profile[]).filter((t) => !t.counter_only)}
-      currentUserId={profile.counter_only ? "" : profile.id}
-      branchId={branchId}
-      missingTables={Boolean(packages.error)}
-    />
+    <>
+      {/* Say so when customers could not be read: a missing name would look like a new customer. */}
+      {errors.length > 0 && (
+        <div className="max-w-3xl px-4 pt-4 sm:px-7 sm:pt-7">
+          <div className="rounded-xl border border-coral bg-coral-bg px-4 py-3 text-[13.5px] leading-relaxed text-text-hi">
+            โหลดข้อมูลไม่ครบ ค้นหาลูกค้าเก่าอาจไม่เจอ อย่าเพิ่งเพิ่มลูกค้าซ้ำ ส่งข้อความนี้ให้ผู้ดูแลระบบ: {errors.join(" / ")}
+          </div>
+        </div>
+      )}
+      <SellClient
+        nextCode={await nextMemberCode(supabase, branchId)}
+        customers={customers.data}
+        packages={(packages.data ?? []) as Package[]}
+        team={((team.data ?? []) as Profile[]).filter((t) => !t.counter_only)}
+        currentUserId={profile.counter_only ? "" : profile.id}
+        branchId={branchId}
+        missingTables={Boolean(packages.error)}
+      />
+    </>
   );
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireRole } from "@/lib/session";
+import { requireFullStaff, requireRole } from "@/lib/session";
 import { todayBangkok } from "@/lib/dates";
 import { isSignature } from "@/lib/signature";
 
@@ -66,17 +66,23 @@ export async function disputePtSession(sessionId: string) {
   return { success: true };
 }
 
-// Staff/owner resolves a disputed session one way or the other.
+// Staff/owner resolves a disputed session one way or the other. Only a
+// session that is still disputed can be resolved: moving an approved one back
+// to pending would let it be approved, and its hour taken, a second time.
 export async function resolvePtDispute(sessionId: string, resolution: "approved" | "pending") {
-  await requireRole("owner", "staff");
+  await requireFullStaff();
+  if (resolution !== "approved" && resolution !== "pending") return { error: "เลือกผลการตรวจ" };
   const supabase = await createClient();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("pt_sessions")
     .update({ status: resolution })
-    .eq("id", sessionId);
+    .eq("id", sessionId)
+    .eq("status", "disputed")
+    .select("id");
 
   if (error) return { error: error.message };
+  if (!data || data.length === 0) return { error: "รายการนี้ไม่ได้อยู่ในสถานะโต้แย้งแล้ว รีเฟรชหน้าเพื่อดูสถานะล่าสุด" };
 
   revalidatePath("/owner/pt-sessions");
   return { success: true };
@@ -111,7 +117,7 @@ export async function signPtSession(memberId: string, signature: string): Promis
 
 // Owner/staff: a session signed by mistake is removed and the hour returned.
 export async function voidPtSession(sessionId: string): Promise<{ error?: string; success?: boolean }> {
-  await requireRole("owner", "staff");
+  await requireFullStaff();
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("void_pt_session", { p_session: sessionId });
   if (error || !(data as { ok?: boolean })?.ok) return { error: "ยกเลิกไม่สำเร็จ" };

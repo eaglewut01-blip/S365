@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireRole } from "@/lib/session";
+import { requireFullStaff, requireRole } from "@/lib/session";
 import { MEMBER_CODE_PATTERN, SALE_GOODS, goodsSaleName, membershipSaleName, normalizeMemberCode } from "@/lib/labels";
-import { membershipEnd, todayBangkok } from "@/lib/dates";
+import { membershipEnd, suggestedStart, todayBangkok } from "@/lib/dates";
 import type { Package, PaymentMethod } from "@/types/database";
 
 type Result = { error?: string; success?: boolean };
@@ -180,25 +180,55 @@ export type SaleResult = { error?: string; success?: boolean; memberId?: string;
 // membership, PT hours, goods from the counter, or any mix of them, with the
 // trainer and how it was paid.
 // Everything is checked before anything is saved.
+//
+// Trainers sell by the owner's packages only (owner's decision, 19 Dec 2026):
+// the price, the length and the PT hours come from the package and cannot be
+// changed, the sale is dated today, and the PT is theirs to train. The
+// database checks the same rules (supabase/security-2026-12.sql).
 export async function recordSale(formData: FormData): Promise<SaleResult> {
   const staffer = await requireRole("owner", "staff", "trainer");
   if (!staffer.branch_id) return { error: "บัญชีนี้ยังไม่ได้ผูกกับสาขา" };
   const supabase = await createClient();
   const field = (name: string) => String(formData.get(name) || "").trim();
+  const isTrainer = staffer.role === "trainer";
 
   // A trainer's sale is always their own; staff choose who sold.
-  const soldBy = staffer.role === "trainer" ? staffer.id : field("sold_by");
+  const soldBy = isTrainer ? staffer.id : field("sold_by");
   const method = (field("payment_method") || "transfer") as PaymentMethod;
-  const purchasedOn = field("purchased_on") || todayBangkok();
-  const note = field("note") || null;
+  const purchasedOn = isTrainer ? todayBangkok() : field("purchased_on") || todayBangkok();
+  const note = field("note").slice(0, 300) || null;
   if (!soldBy) return { error: "เลือกผู้ขาย เพื่อใช้คิดค่าคอม" };
   if (!METHODS.includes(method)) return { error: "เลือกวิธีชำระ" };
   if (!DATE.test(purchasedOn)) return { error: "วันที่ซื้อไม่ถูกต้อง" };
 
+  // An existing customer must be in the seller's own branch.
+  let memberId = field("member_id");
+  let memberName = "";
+  let currentExpiry: string | null = null;
+  if (memberId) {
+    const { data: member } = await supabase.from("members").select("id, name, membership_expires_on").eq("id", memberId).eq("branch_id", staffer.branch_id).maybeSingle();
+    if (!member) return { error: "ไม่พบลูกค้าคนนี้" };
+    memberName = member.name;
+    currentExpiry = member.membership_expires_on;
+  }
+
   // What is being sold
   const packageId = field("package_id");
-  const hours = Math.floor(Number(field("pt_hours") || 0));
-  const bonus = Math.floor(Number(field("pt_bonus") || 0));
+  let hours = Math.floor(Number(field("pt_hours") || 0));
+  let bonus = Math.floor(Number(field("pt_bonus") || 0));
+  // A trainer's PT hours: a PT package, with its hours and price.
+  let ptPkg: Package | null = null;
+  if (isTrainer) {
+    const ptPackageId = field("pt_package_id");
+    if (ptPackageId) {
+      const { data } = await supabase.from("packages").select("*").eq("id", ptPackageId).eq("branch_id", staffer.branch_id).eq("kind", "pt").eq("active", true).maybeSingle<Package>();
+      ptPkg = data;
+      if (!ptPkg) return { error: "ไม่พบแพ็กเกจ PT นี้ หรือเจ้าของปิดการขายแล้ว" };
+      if (ptPkg.sessions < 1) return { error: "แพ็กเกจ PT นี้ยังไม่ได้ใส่จำนวนชั่วโมง แจ้งเจ้าของแก้ที่เมนูแพ็กเกจ" };
+    }
+    hours = ptPkg ? ptPkg.sessions : 0;
+    bonus = ptPkg ? ptPkg.bonus_sessions : 0;
+  }
 
   // Goods sold at the counter (whey, a gym shirt). The form sends an amount
   // for each one that was picked; the price is typed in every time.
@@ -209,6 +239,7 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
     const amount = Number(typed);
     const quantity = Number(field(`${item.id}_quantity`) || 1);
     if (!typed || !Number.isFinite(amount) || amount < 0) return { error: `ใส่ยอดชำระค่า${item.label}` };
+    if (isTrainer && amount <= 0) return { error: `ยอดชำระค่า${item.label}ต้องมากกว่า 0 บาท` };
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) return { error: `จำนวน${item.label}ไม่ถูกต้อง` };
     goods.push({ name: goodsSaleName(item.label, field(`${item.id}_detail`).slice(0, 80), quantity), amount });
   }
@@ -218,16 +249,18 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
   // anything given free on top (extra months and days, not charged).
   let pkg: Package | null = null;
   let membershipName = "";
-  const membershipAmount = Number(field("membership_amount") || 0);
-  const startsOn = field("starts_on") || purchasedOn;
-  let endsOn = field("ends_on");
+  let membershipAmount = Number(field("membership_amount") || 0);
+  // A trainer's membership starts the day after the current one ends (or today).
+  const startsOn = isTrainer ? suggestedStart(currentExpiry) : field("starts_on") || purchasedOn;
+  let endsOn = isTrainer ? "" : field("ends_on");
   if (packageId) {
+    if (isTrainer && packageId === "custom") return { error: "เทรนเนอร์ขายได้เฉพาะแพ็กเกจที่เจ้าของตั้งไว้" };
     const whole = (name: string, max: number) => {
       const n = Number(field(name) || 0);
       return Number.isInteger(n) && n >= 0 && n <= max ? n : NaN;
     };
-    const extraMonths = whole("extra_months", 24);
-    const extraDays = whole("extra_days", 365);
+    const extraMonths = isTrainer ? 0 : whole("extra_months", 24);
+    const extraDays = isTrainer ? 0 : whole("extra_days", 365);
     if (Number.isNaN(extraMonths) || Number.isNaN(extraDays)) return { error: "จำนวนเดือนหรือวันที่แถมเพิ่มไม่ถูกต้อง" };
     let months: number;
     let days: number;
@@ -238,9 +271,12 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
       if (months + days === 0) return { error: "ใส่จำนวนเดือนหรือจำนวนวันที่ซื้อ" };
       membershipName = membershipSaleName(null, months, days, extraMonths, extraDays);
     } else {
-      const { data } = await supabase.from("packages").select("*").eq("id", packageId).eq("kind", "membership").maybeSingle<Package>();
+      let query = supabase.from("packages").select("*").eq("id", packageId).eq("branch_id", staffer.branch_id).eq("kind", "membership");
+      if (isTrainer) query = query.eq("active", true);
+      const { data } = await query.maybeSingle<Package>();
       pkg = data;
-      if (!pkg) return { error: "ไม่พบแพ็กเกจสมาชิกนี้" };
+      if (!pkg) return { error: isTrainer ? "ไม่พบแพ็กเกจสมาชิกนี้ หรือเจ้าของปิดการขายแล้ว" : "ไม่พบแพ็กเกจสมาชิกนี้" };
+      if (isTrainer) membershipAmount = Number(pkg.price);
       months = pkg.months + pkg.bonus_months;
       days = pkg.bonus_days;
       membershipName = membershipSaleName(pkg.name, 0, 0, extraMonths, extraDays);
@@ -251,8 +287,9 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
     if (endsOn < startsOn) return { error: "วันหมดอายุต้องไม่ก่อนวันเริ่ม" };
   }
 
-  const ptAmount = Number(field("pt_amount") || 0);
-  const trainerId = field("pt_trainer_id");
+  const ptAmount = ptPkg ? Number(ptPkg.price) : Number(field("pt_amount") || 0);
+  // A trainer's PT sale is trained by that trainer.
+  const trainerId = isTrainer ? staffer.id : field("pt_trainer_id");
   if (hours >= 1) {
     if (!Number.isFinite(bonus) || bonus < 0) return { error: "ชั่วโมงแถมไม่ถูกต้อง" };
     if (!Number.isFinite(ptAmount) || ptAmount < 0) return { error: "ยอดชำระค่า PT ไม่ถูกต้อง" };
@@ -284,15 +321,15 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
   const [share2Membership, share2Pt, ...share2Goods] = shares;
   const split = (amount: number) => (soldBy2 && amount > 0 ? { sold_by_2: soldBy2, sold_by_2_amount: amount } : {});
 
-  // The customer: an existing member, or a new one added here
-  let memberId = field("member_id");
-  let memberName = "";
-  if (memberId) {
-    const { data: member } = await supabase.from("members").select("id, name").eq("id", memberId).maybeSingle();
-    if (!member) return { error: "ไม่พบลูกค้าคนนี้" };
-    memberName = member.name;
-  } else {
-    const name = field("new_name");
+  // The second seller must be on this branch's team.
+  if (soldBy2) {
+    const { data: partner } = await supabase.from("profiles").select("id").eq("id", soldBy2).eq("branch_id", staffer.branch_id).in("role", ["owner", "staff", "trainer"]).maybeSingle();
+    if (!partner) return { error: "ไม่พบผู้ขายคนที่ 2 ในทีมของสาขานี้" };
+  }
+
+  // The customer: an existing member (found above), or a new one added here
+  if (!memberId) {
+    const name = field("new_name").slice(0, 120);
     const digits = field("new_phone").replace(/\D/g, "");
     const code = normalizeMemberCode(field("new_code"));
     if (!name) return { error: "เลือกลูกค้า หรือกรอกชื่อลูกค้าใหม่" };
@@ -352,7 +389,7 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
 
   if (hours >= 1) {
     const { error } = await insertPurchase(supabase, {
-      ...base, package_id: null, kind: "pt", package_name: `PT ${hours} ชั่วโมง${bonus ? ` แถม ${bonus}` : ""}`, amount: ptAmount,
+      ...base, package_id: ptPkg?.id ?? null, kind: "pt", package_name: `PT ${hours} ชั่วโมง${bonus ? ` แถม ${bonus}` : ""}`, amount: ptAmount,
       starts_on: null, ends_on: null, pt_sessions: hours + bonus, is_renewal: await earlier("pt"), trainer_id: trainerId, ...split(share2Pt),
     });
     if (error) {
@@ -412,7 +449,7 @@ export async function updateMemberDetails(formData: FormData): Promise<Result> {
 
 // Set or clear the trainer who looks after a member's PT.
 export async function assignPtTrainer(memberId: string, trainerId: string): Promise<Result> {
-  await requireRole("owner", "staff");
+  await requireFullStaff();
   const supabase = await createClient();
   const { error } = await supabase.from("members").update({ pt_trainer_id: trainerId || null }).eq("id", memberId);
   if (error) return { error: error.message };
@@ -424,7 +461,7 @@ export async function assignPtTrainer(memberId: string, trainerId: string): Prom
 // (members.legacy_trainer). Once that trainer has an account here under the
 // same name, this hands those clients to the account.
 export async function linkLegacyTrainers(): Promise<Result & { linked?: number }> {
-  const staffer = await requireRole("owner", "staff");
+  const staffer = await requireFullStaff();
   if (!staffer.branch_id) return { error: "บัญชีนี้ยังไม่ได้ผูกกับสาขา" };
   const supabase = await createClient();
   const { data: trainers } = await supabase.from("profiles").select("id, full_name").eq("branch_id", staffer.branch_id).eq("role", "trainer");

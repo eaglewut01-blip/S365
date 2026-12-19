@@ -47,13 +47,18 @@ export function CheckInClient({
   checkins,
   attempts,
   lockers,
+  loadError,
 }: {
   members: Member[];
   checkins: CheckinRow[];
   attempts: AttemptRow[];
   lockers: { loans: LockerLoan[]; counts: Record<Zone, number>; notReady: boolean; isOwner: boolean };
+  // Why some of the page's data could not be read, if it could not.
+  loadError?: string;
 }) {
   const [query, setQuery] = useState("");
+  // Why the last counter check-in was not saved (or only partly saved).
+  const [checkInError, setCheckInError] = useState("");
   // Who a locker is being lent to; set from a row in today's check-ins.
   const [lockerFor, setLockerFor] = useState<Person | null>(null);
   const lockerOf = new Map(lockers.loans.map((l) => [l.memberId, l]));
@@ -83,16 +88,29 @@ export function CheckInClient({
       <p className="mt-1.5 mb-5 font-body text-[13.5px] text-text-lo">
         ค้นหาชื่อสมาชิก แล้วกดว่าวันนี้มาเล่นอะไรเพื่อเช็กอินให้
       </p>
+      {loadError && (
+        <div className="mb-4 rounded-xl border border-coral bg-coral-bg px-4 py-3 text-[13.5px] leading-relaxed text-text-hi">
+          โหลดข้อมูลบางส่วนไม่ได้ รายการด้านล่างอาจไม่ครบ ส่งข้อความนี้ให้ผู้ดูแลระบบ: {loadError}
+        </div>
+      )}
 
       <div className="relative mb-5">
         <Search size={16} className="absolute top-3.5 left-3 text-text-faint" />
         <Input
           placeholder="พิมพ์ชื่อหรือรหัสสมาชิก..."
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setCheckInError("");
+          }}
           disabled={pending}
           className="py-3 pl-9 text-[15px]"
         />
+        {checkInError && (
+          <div role="alert" className="mt-1.5 rounded-lg border border-coral bg-coral-bg px-3.5 py-2.5 text-[13.5px] text-text-hi">
+            {checkInError}
+          </div>
+        )}
         {matches.length > 0 && (
           <div className="mt-1.5 overflow-hidden rounded-[10px] border border-border-strong bg-panel-raised">
             {matches.map((m) => (
@@ -108,7 +126,17 @@ export function CheckInClient({
                       disabled={pending}
                       onClick={() =>
                         startTransition(async () => {
-                          await checkInMember(m.id, activity);
+                          setCheckInError("");
+                          try {
+                            const res = await checkInMember(m.id, activity);
+                            if (res && "error" in res && res.error) {
+                              setCheckInError(`${m.name}: ${res.error}`);
+                              return;
+                            }
+                          } catch (e) {
+                            setCheckInError(`${m.name}: เช็กอินไม่สำเร็จ ${e instanceof Error ? e.message : ""}`.trim());
+                            return;
+                          }
                           setQuery("");
                         })
                       }

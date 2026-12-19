@@ -42,6 +42,11 @@ export async function deleteClass(classId: string) {
   return { success: true };
 }
 
+// Pages that show bookings. The page to refresh comes from the browser, so
+// only these are accepted.
+const BOOKING_PAGES = new Set(["/member/classes", "/owner/schedule"]);
+const refreshBookings = (path: string) => revalidatePath(BOOKING_PAGES.has(path) ? path : "/member/classes");
+
 export async function bookClass(classId: string, memberId: string, path: string) {
   const profile = await getCurrentProfile();
   if (!profile) return { error: "กรุณาเข้าสู่ระบบ" };
@@ -54,7 +59,7 @@ export async function bookClass(classId: string, memberId: string, path: string)
 
   if (error) return { error: error.message };
 
-  revalidatePath(path);
+  refreshBookings(path);
   return { success: true, status: data as "booked" | "waitlist" };
 }
 
@@ -70,6 +75,6 @@ export async function cancelBooking(classId: string, memberId: string, path: str
 
   if (error) return { error: error.message };
 
-  revalidatePath(path);
+  refreshBookings(path);
   return { success: true };
 }

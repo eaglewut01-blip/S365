@@ -21,6 +21,16 @@ export async function requireRole(...roles: Role[]): Promise<Profile> {
   return profile;
 }
 
+// Owner, or a staff account that is not the shared front-counter login.
+// The counter account is kept to its screens by the page fence in
+// src/lib/supabase/middleware.ts, but server actions are plain POST requests
+// that any page can send, so actions outside the counter's work check here too.
+export async function requireFullStaff(): Promise<Profile> {
+  const profile = await requireRole("owner", "staff");
+  if (profile.counter_only) redirect("/owner/checkin");
+  return profile;
+}
+
 export function isStaffRole(role: Role) {
   return role === "owner" || role === "staff";
 }

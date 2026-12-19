@@ -7,6 +7,11 @@ export function todayBangkok(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: BANGKOK }).format(new Date());
 }
 
+// Today's weekday in Bangkok, 0 = Sunday, whatever the server's time zone.
+export function weekdayBangkok(): number {
+  return new Date(`${todayBangkok()}T12:00:00Z`).getUTCDay();
+}
+
 // The start of today in Bangkok, as an instant, for "since this morning" queries.
 export function startOfTodayBangkok(): Date {
   return new Date(`${todayBangkok()}T00:00:00+07:00`);
@@ -57,9 +62,16 @@ export function formatTimeTh(instant: string | Date): string {
 }
 
 // A membership bought today runs through the day before the same date N
-// months on: 1 Jan + 1 month ends 31 Jan.
+// months on: 1 Jan + 1 month ends 31 Jan, 15 Jan + 1 month ends 14 Feb.
+// When that date does not exist in the target month (31 Jan + 1 month), the
+// membership runs through the target month's last day (28 or 29 Feb), not the
+// day before it. Bonus days are added on top.
 export function membershipEnd(start: string, months: number, bonusMonths: number, bonusDays: number): string {
-  return addDays(addMonths(start, months + bonusMonths), bonusDays - 1);
+  const total = months + bonusMonths;
+  const [y, m, d] = parts(start);
+  const lastDayOfTarget = new Date(Date.UTC(y, m - 1 + total + 1, 0)).getUTCDate();
+  const end = d > lastDayOfTarget ? addMonths(start, total) : addDays(addMonths(start, total), -1);
+  return addDays(end, bonusDays);
 }
 
 export type ExpiryState = "none" | "expired" | "soon" | "ok";

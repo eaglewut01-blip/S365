@@ -4,6 +4,8 @@ import QRCode from "qrcode";
 import { requireRole } from "@/lib/session";
 import { siteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
+import { readCheckinToken } from "@/lib/checkin-token";
+import { formatDateTh, formatTimeTh } from "@/lib/dates";
 import { PrintButton } from "../../website/qr/PrintButton";
 import { ResetTokenButton } from "./ResetTokenButton";
 
@@ -21,10 +23,12 @@ async function baseUrl() {
 export default async function CheckinQrPage() {
   const profile = await requireRole("owner", "staff");
   const supabase = await createClient();
-  const { data: branch, error } = await supabase.from("branches").select("name, checkin_token").eq("id", profile.branch_id ?? "").maybeSingle();
+  const branchId = profile.branch_id ?? "";
+  const [{ data: branch }, secret] = await Promise.all([supabase.from("branches").select("name").eq("id", branchId).maybeSingle(), readCheckinToken(branchId)]);
+  const error = secret.error;
 
   const base = await baseUrl();
-  const token = branch?.checkin_token as string | null | undefined;
+  const token = secret.token;
   const url = token ? `${base}/checkin?k=${encodeURIComponent(token)}` : "";
   const svg = url ? await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "Q", margin: 2, color: { dark: "#000000", light: "#ffffff" } }) : "";
   const isOwner = profile.role === "owner";
@@ -42,7 +46,13 @@ export default async function CheckinQrPage() {
         </p>
         {error && (
           <p className="mt-2 font-body text-sm font-semibold text-red-700">
-            ยังใช้ไม่ได้ ต้องเปิด Supabase → SQL Editor แล้วรันไฟล์ supabase/memberships.sql หนึ่งครั้งก่อน
+            อ่านรหัสของป้ายไม่ได้: {error}
+          </p>
+        )}
+        {secret.resetAt && (
+          <p className="mt-2 font-body text-sm text-neutral-600">
+            รหัสนี้สร้างเมื่อ {formatDateTh(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date(secret.resetAt)))} เวลา {formatTimeTh(secret.resetAt)} น.{secret.resetBy ? ` โดย ${secret.resetBy}` : ""}
+            {" "}ถ้าป้ายที่พิมพ์ไว้สแกนไม่ผ่าน ให้พิมพ์ป้ายจากหน้านี้ใหม่
           </p>
         )}
         {!error && !token && (

@@ -4,12 +4,13 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/ui/Card";
 import { addMonths, todayBangkok } from "@/lib/dates";
+import { byId } from "@/lib/supabase/lookup";
 import type { Member, MemberPurchase } from "@/types/database";
 import { SalesTable, type SaleRow } from "./SalesTable";
 
 export const metadata = { title: "ยอดขาย | S365 Fitness" };
 
-type Sale = MemberPurchase & { member: Pick<Member, "name" | "pt_trainer_id" | "legacy_trainer"> | null };
+type SaleMember = Pick<Member, "id" | "name" | "pt_trainer_id" | "legacy_trainer">;
 
 // One month of sales: who bought what, who sold it and who trains, in place
 // of the monthly spreadsheet the team used to fill in by hand.
@@ -27,7 +28,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const [salesResult, team] = await Promise.all([
     supabase
       .from("member_purchases")
-      .select("*, member:members(*)")
+      .select("*")
       .eq("branch_id", branchId)
       .gte("purchased_on", start)
       .lt("purchased_on", next)
@@ -36,8 +37,11 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     supabase.from("profiles").select("id, full_name").eq("branch_id", branchId),
   ]);
 
+  const purchases = (salesResult.data ?? []) as MemberPurchase[];
+  // Members are looked up separately rather than embedded; see lib/supabase/lookup.ts.
+  const buyers = await byId<SaleMember>(supabase, "members", "id, name, pt_trainer_id, legacy_trainer", purchases.map((s) => s.member_id));
   const names = new Map((team.data ?? []).map((p) => [p.id, p.full_name]));
-  const sales: SaleRow[] = ((salesResult.data ?? []) as unknown as Sale[]).map((s) => ({
+  const sales: SaleRow[] = purchases.map((p) => ({ ...p, member: buyers.get(p.member_id) ?? null })).map((s) => ({
     id: s.id,
     memberId: s.member_id,
     memberName: s.member?.name ?? "-",
@@ -69,7 +73,9 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
 
       {salesResult.error ? (
         <div className="rounded-xl border border-amber bg-amber-bg p-[18px] text-[13.5px] leading-relaxed text-text-hi">
-          ยังใช้หน้านี้ไม่ได้ ต้องเปิด Supabase → SQL Editor แล้วรันไฟล์ <code>supabase/memberships.sql</code> หนึ่งครั้งก่อน
+          โหลดยอดขายไม่ได้: {salesResult.error.message}
+          <br />
+          ถ้ายังไม่เคยตั้งระบบขาย ต้องเปิด Supabase → SQL Editor แล้วรันไฟล์ <code>supabase/memberships.sql</code> หนึ่งครั้งก่อน
         </div>
       ) : (
         <>
@@ -87,6 +93,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
               </Link>
             )}
           </div>
+          {/* Names that could not be read would otherwise show as "-". */}
+          {(buyers.error || team.error) && (
+            <div className="mb-4 rounded-xl border border-coral bg-coral-bg px-4 py-3 text-[13.5px] leading-relaxed text-text-hi">
+              โหลดชื่อสมาชิกหรือทีมงานไม่ได้ ส่งข้อความนี้ให้ผู้ดูแลระบบ: {[buyers.error?.message, team.error?.message].filter(Boolean).join(" / ")}
+            </div>
+          )}
           <SalesTable key={month} sales={sales} />
         </>
       )}

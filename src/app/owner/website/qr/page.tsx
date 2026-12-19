@@ -19,7 +19,7 @@ async function baseUrl() {
 export default async function QrLabelsPage() {
   await requireRole("owner");
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("site_items")
     .select("id, slug, data, is_visible")
     .eq("collection", "machines")
@@ -40,6 +40,16 @@ export default async function QrLabelsPage() {
       };
     });
 
-  return <QrSheet base={base} machines={machines} />;
+  return (
+    <>
+      {/* Say so when the machines could not be read, rather than printing an empty sheet. */}
+      {error && (
+        <div className="bg-white px-6 pt-6 print:hidden">
+          <p className="m-0 font-body text-sm font-semibold text-red-700">โหลดรายการเครื่องไม่ได้ ส่งข้อความนี้ให้ผู้ดูแลระบบ: {error.message}</p>
+        </div>
+      )}
+      <QrSheet base={base} machines={machines} />
+    </>
+  );
 }
 

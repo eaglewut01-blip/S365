@@ -47,12 +47,12 @@ export function SignupForm({ notReady }: { notReady: boolean }) {
                 <Input name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={state?.values?.phone} />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-[12.5px] text-text-lo">รหัสผ่าน (อย่างน้อย 6 ตัว)</span>
-                <Input name="password" type="password" autoComplete="new-password" minLength={6} required />
+                <span className="mb-1.5 block text-[12.5px] text-text-lo">รหัสผ่าน (อย่างน้อย 8 ตัว)</span>
+                <Input name="password" type="password" autoComplete="new-password" minLength={8} required />
               </label>
               <label className="block">
                 <span className="mb-1.5 block text-[12.5px] text-text-lo">พิมพ์รหัสผ่านอีกครั้ง</span>
-                <Input name="confirm" type="password" autoComplete="new-password" minLength={6} required />
+                <Input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
               </label>
               {/* Hidden from people; see applyForAccount. */}
               <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />

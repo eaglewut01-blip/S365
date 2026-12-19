@@ -22,7 +22,7 @@ export default async function MemberBillingPage() {
   }
 
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("member_purchases")
     .select("*")
     .eq("member_id", member.id)
@@ -45,6 +45,12 @@ export default async function MemberBillingPage() {
         <StatTile label="ชั่วโมง PT คงเหลือ" value={member.pt_total > 0 ? `${member.pt_remaining}/${member.pt_total}` : "-"} />
       </div>
 
+      {/* Say so when the list could not be read, rather than looking empty. */}
+      {error && (
+        <div className="mb-4 rounded-xl border border-coral bg-coral-bg px-4 py-3 text-[13.5px] leading-relaxed text-text-hi">
+          โหลดรายการแพ็กเกจไม่ได้ กรุณาลองใหม่ หรือแจ้งพนักงานหน้าเคาน์เตอร์: {error.message}
+        </div>
+      )}
       <div className="overflow-hidden rounded-xl border border-border">
         {purchases.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-panel px-4 py-3 first:border-t-0">
@@ -58,7 +64,7 @@ export default async function MemberBillingPage() {
             <div className="text-[13.5px] text-text-hi">{formatBaht(Number(p.amount))}</div>
           </div>
         ))}
-        {purchases.length === 0 && <div className="bg-panel px-4 py-6 text-center text-[13px] text-text-faint">ยังไม่มีรายการ</div>}
+        {purchases.length === 0 && !error && <div className="bg-panel px-4 py-6 text-center text-[13px] text-text-faint">ยังไม่มีรายการ</div>}
       </div>
     </div>
   );

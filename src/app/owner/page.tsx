@@ -8,7 +8,8 @@ import { daysAgo, todayDateLabelTh } from "@/lib/format";
 import { expiryLabel, expiryState, startOfTodayBangkok, todayBangkok } from "@/lib/dates";
 import { PT_LOW_HOURS, WORK_HOURS } from "@/lib/labels";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import type { Member } from "@/types/database";
+import { byColumn, byId } from "@/lib/supabase/lookup";
+import type { ClassRow, Member } from "@/types/database";
 
 export default async function OverviewPage() {
   const profile = await requireRole("owner", "staff");
@@ -18,13 +19,14 @@ export default async function OverviewPage() {
   const startOfDay = startOfTodayBangkok();
   const todayDow = new Date(`${todayBangkok()}T12:00:00Z`).getUTCDay();
 
-  const [{ data: members }, { data: classes }, { count: checkinsToday }, { data: trainers }, { data: slotsToday }] = await Promise.all([
+  const [membersRes, classesRes, checkinsRes, trainersRes, slotsRes] = await Promise.all([
     fetchAll<Member>((from, to) => supabase.from("members").select("*").eq("branch_id", branchId ?? "").order("id").range(from, to)),
     supabase
       .from("classes")
-      .select("*, trainer:profiles(full_name), bookings:class_bookings(status)")
+      .select("*")
       .eq("branch_id", branchId ?? "")
-      .eq("day_of_week", todayDow),
+      .eq("day_of_week", todayDow)
+      .order("start_time"),
     supabase
       .from("checkins")
       .select("id", { count: "exact", head: true })
@@ -33,6 +35,22 @@ export default async function OverviewPage() {
     supabase.from("profiles").select("id, full_name").eq("branch_id", branchId ?? "").eq("role", "trainer").order("full_name"),
     supabase.from("trainer_slots").select("trainer_id, kind").eq("branch_id", branchId ?? "").eq("work_date", todayBangkok()),
   ]);
+  const members = membersRes.data;
+  const checkinsToday = checkinsRes.count;
+  const trainers = trainersRes.data;
+  const slotsToday = slotsRes.data;
+
+  // Class trainers and bookings are read separately rather than embedded; see lib/supabase/lookup.ts.
+  const classRows = (classesRes.data ?? []) as ClassRow[];
+  const [classTrainers, classBookings] = await Promise.all([
+    byId<{ id: string; full_name: string }>(supabase, "profiles", "id, full_name", classRows.map((c) => c.trainer_id)),
+    byColumn<{ id: string; class_id: string; status: string }>(supabase, "class_bookings", "id, class_id, status", "class_id", classRows.map((c) => c.id)),
+  ]);
+  const classes = classRows.map((c) => ({
+    ...c,
+    trainer: (c.trainer_id && classTrainers.get(c.trainer_id)) || null,
+    bookings: classBookings.data.filter((b) => b.class_id === c.id),
+  }));
 
   const list = (members ?? []) as Member[];
   const active = list.filter((m) => m.status === "active");
@@ -59,10 +77,20 @@ export default async function OverviewPage() {
     const name = (m.pt_trainer_id && trainerNames.get(m.pt_trainer_id)) || "ยังไม่ระบุเทรนเนอร์";
     lowByTrainer.set(name, (lowByTrainer.get(name) ?? 0) + 1);
   });
-  const { count: waitingCount } =
+  const { count: waitingCount, error: waitingError } =
     profile.role === "owner"
       ? await supabase.from("profiles").select("id", { count: "exact", head: true }).eq("branch_id", branchId ?? "").eq("role", "pending")
-      : { count: 0 };
+      : { count: 0, error: null };
+  const errors = [
+    membersRes.error && `สมาชิก: ${membersRes.error.message}`,
+    classesRes.error && `คลาส: ${classesRes.error.message}`,
+    checkinsRes.error && `เช็คอิน: ${checkinsRes.error.message}`,
+    trainersRes.error && `เทรนเนอร์: ${trainersRes.error.message}`,
+    slotsRes.error && `ตารางเทรนเนอร์: ${slotsRes.error.message}`,
+    classTrainers.error && `ครูผู้สอน: ${classTrainers.error.message}`,
+    classBookings.error && `การจองคลาส: ${classBookings.error.message}`,
+    waitingError && `ทีมงานรออนุมัติ: ${waitingError.message}`,
+  ].filter(Boolean);
   const alerts: { text: string; href: string }[] = [
     ...(waitingCount ? [{ text: `มีทีมงานสมัครใหม่รออนุมัติ ${waitingCount} คน`, href: "/owner/team" }] : []),
     ...(expiringSoon.length ? [{ text: `สมาชิก ${expiringSoon.length} คนจะหมดอายุใน 7 วัน`, href: "/owner/members" }] : []),
@@ -77,11 +105,17 @@ export default async function OverviewPage() {
     <div className="p-4 sm:p-7">
       <h1 className="m-0 font-heading text-2xl font-bold text-text-hi">ภาพรวมวันนี้</h1>
       <p className="mt-1.5 font-body text-[13.5px] text-text-lo">{todayDateLabelTh()}</p>
+      {/* Say so when something could not be read, rather than showing zeros. */}
+      {errors.length > 0 && (
+        <div className="mt-4 rounded-xl border border-coral bg-coral-bg px-4 py-3 text-[13.5px] leading-relaxed text-text-hi">
+          โหลดข้อมูลบางส่วนไม่ได้ ตัวเลขด้านล่างอาจไม่ครบ ส่งข้อความนี้ให้ผู้ดูแลระบบ: {errors.join(" / ")}
+        </div>
+      )}
 
       <div className="mt-[22px] flex flex-wrap gap-3.5">
         <StatTile label="สมาชิกที่ใช้งานอยู่" value={active.length} sub={`จากทั้งหมด ${list.length} คน`} />
         <StatTile label="เช็คอินวันนี้" value={checkinsToday ?? 0} sub="อัปเดตแบบเรียลไทม์" tone="mint" />
-        <StatTile label="คลาสวันนี้" value={classes?.length ?? 0} sub="ดูตารางเต็ม →" />
+        <StatTile label="คลาสวันนี้" value={classes.length} sub="ดูตารางเต็ม →" />
         <StatTile label="ใกล้หมดอายุใน 7 วัน" value={expiringSoon.length} sub="ควรทักชวนต่ออายุ" tone="amber" />
         <StatTile label="PT ใกล้หมด" value={ptLow.length} sub={`เหลือไม่เกิน ${PT_LOW_HOURS} ชั่วโมง`} tone="amber" />
       </div>
@@ -114,8 +148,8 @@ export default async function OverviewPage() {
               ดูทั้งหมด <ChevronRight size={13} />
             </Link>
           </div>
-          {(classes ?? []).map((cl) => {
-            const booked = (cl.bookings ?? []).filter((b: { status: string }) => b.status === "booked").length;
+          {classes.map((cl) => {
+            const booked = cl.bookings.filter((b) => b.status === "booked").length;
             return (
               <div key={cl.id} className="flex items-center justify-between border-t border-border py-2.5">
                 <div>
@@ -130,7 +164,7 @@ export default async function OverviewPage() {
               </div>
             );
           })}
-          {(classes ?? []).length === 0 && (
+          {classes.length === 0 && (
             <div className="py-2 text-[13px] text-text-faint">ไม่มีคลาสวันนี้</div>
           )}
         </div>

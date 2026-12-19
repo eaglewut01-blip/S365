@@ -16,21 +16,17 @@ const T = {
     title: "เช็กอินเข้ายิม",
     hello: (n: string) => `สวัสดีคุณ${n}`,
     phone: "เบอร์โทรที่ลงทะเบียนไว้ (กรอกครั้งแรกครั้งเดียว)",
-    name: "ชื่อที่ลงทะเบียนไว้กับยิม (กรอกครั้งแรกครั้งเดียว)",
-    namePlaceholder: "เช่น John Smith",
-    useName: "ไม่มีเบอร์โทร เช็กอินด้วยชื่อ",
-    usePhone: "เช็กอินด้วยเบอร์โทร",
+    noPhone: "ไม่ได้ลงทะเบียนเบอร์โทรไว้ เช็กอินที่เคาน์เตอร์ได้เลย พนักงานจะเพิ่มเบอร์ให้ ครั้งหน้าสแกนเองได้",
     pick: "วันนี้มาเล่นอะไร กดเพื่อเช็กอิน",
     working: "กำลังเช็กอิน...",
-    notYou: (n: string) => `ไม่ใช่คุณ${n} ใช้ชื่อหรือเบอร์อื่น`,
+    notYou: (n: string) => `ไม่ใช่คุณ${n} ใช้เบอร์อื่น`,
     activity: { weights: "เวท", cardio: "คาร์ดิโอ", class: "เข้าคลาส" } as Record<VisitActivity, string>,
     reason: {
       bad_link: "QR นี้ใช้ไม่ได้แล้ว กรุณาสแกนป้ายที่หน้าเคาน์เตอร์อีกครั้ง",
       bad_phone: "กรอกเบอร์โทรให้ครบ 10 หลัก",
-      bad_name: "กรอกชื่อให้ยาวกว่านี้ อย่างน้อย 4 ตัวอักษร",
-      not_found: "ไม่พบข้อมูลนี้ในระบบสมาชิก กรุณาแจ้งพนักงานที่เคาน์เตอร์",
-      ask_staff: "ข้อมูลนี้ตรงกับสมาชิกมากกว่าหนึ่งคน กรุณาแจ้งพนักงานที่เคาน์เตอร์ หรือพิมพ์ชื่อเต็ม",
-      not_ready: "ยังเช็กอินด้วยชื่อไม่ได้ กรุณาแจ้งพนักงานที่เคาน์เตอร์",
+      not_found: "ไม่พบเบอร์นี้ในระบบสมาชิก กรุณาเช็กอินที่เคาน์เตอร์",
+      ask_staff: "เบอร์นี้ตรงกับสมาชิกมากกว่าหนึ่งคน กรุณาเช็กอินที่เคาน์เตอร์",
+      slow_down: "มีการลองเบอร์ที่ไม่ถูกต้องหลายครั้ง รอสักครู่แล้วลองใหม่ หรือเช็กอินที่เคาน์เตอร์",
       error: "ระบบขัดข้อง ลองใหม่อีกครั้ง หรือแจ้งพนักงานที่เคาน์เตอร์",
     } as Record<string, string>,
     blockedTitle: "ยังเช็กอินไม่ได้",
@@ -60,21 +56,17 @@ const T = {
     title: "Gym check-in",
     hello: (n: string) => `Hello ${n}`,
     phone: "Your registered phone number (first time only)",
-    name: "The name you registered with (first time only)",
-    namePlaceholder: "e.g. John Smith",
-    useName: "No phone number? Check in with your name",
-    usePhone: "Check in with a phone number",
+    noPhone: "No phone number registered? Check in at the front desk; staff can add your number so you can scan next time.",
     pick: "What are you training today? Tap to check in",
     working: "Checking in...",
-    notYou: (n: string) => `Not ${n}? Use another name or number`,
+    notYou: (n: string) => `Not ${n}? Use another number`,
     activity: { weights: "Weights", cardio: "Cardio", class: "Class" } as Record<VisitActivity, string>,
     reason: {
       bad_link: "This QR code no longer works. Please scan the sign at the front desk again.",
       bad_phone: "Please enter the full phone number.",
-      bad_name: "Please type at least 4 letters of your name.",
-      not_found: "We could not find you in our members. Please ask at the front desk.",
-      ask_staff: "This matches more than one member. Please type your full name, or ask at the front desk.",
-      not_ready: "Checking in by name is not available yet. Please ask at the front desk.",
+      not_found: "We could not find this number in our members. Please check in at the front desk.",
+      ask_staff: "This number matches more than one member. Please check in at the front desk.",
+      slow_down: "Too many wrong numbers were tried. Please wait a moment, or check in at the front desk.",
       error: "Something went wrong. Please try again, or ask at the front desk.",
     } as Record<string, string>,
     blockedTitle: "Cannot check in yet",
@@ -183,18 +175,18 @@ function Done({ result, lang, t }: { result: Extract<CheckinResult, { ok: true }
   );
 }
 
-// How this device checked in last time (phone number or name), so a returning
+// How this device checked in last time (the phone number), so a returning
 // member only has to tap what they came to do. Kept in this browser only.
 const SAVED_KEY = "s365-checkin";
 const LANG_KEY = "s365-lang";
-type Saved = { phone?: string; fullName?: string; name: string };
+type Saved = { phone: string; name: string };
 
 function readSaved(): Saved | null {
   try {
     const saved = JSON.parse(window.localStorage.getItem(SAVED_KEY) ?? "null");
     if (!saved || typeof saved.name !== "string") return null;
+    // Devices that used to check in by name (now closed) are asked for a phone number.
     if (typeof saved.phone === "string" && saved.phone) return { phone: saved.phone, name: saved.name };
-    if (typeof saved.fullName === "string" && saved.fullName) return { fullName: saved.fullName, name: saved.name };
     return null;
   } catch {
     return null;
@@ -231,14 +223,12 @@ export function CheckinForm({ token }: { token: string }) {
 function CheckinFormInner({ token }: { token: string }) {
   const [saved, setSaved] = useState(readSaved);
   const [lang, setLang] = useState<Lang>(readLang);
-  const [byName, setByName] = useState(false);
   const t = T[lang];
   const [result, formAction, pending] = useActionState(async (prev: CheckinResult | null, formData: FormData) => {
     const res = await selfCheckin(prev, formData);
-    const fullName = String(formData.get("full_name") || "").trim();
     if (res.ok) {
-      store(SAVED_KEY, JSON.stringify(fullName ? { fullName, name: res.name } : { phone: String(formData.get("phone") || ""), name: res.name }));
-    } else if (res.reason === "not_found" || res.reason === "ask_staff" || res.reason === "bad_phone" || res.reason === "bad_name") {
+      store(SAVED_KEY, JSON.stringify({ phone: String(formData.get("phone") || ""), name: res.name }));
+    } else if (res.reason === "not_found" || res.reason === "ask_staff" || res.reason === "bad_phone") {
       // The saved details no longer match one member: ask for them again.
       store(SAVED_KEY, null);
       setSaved(null);
@@ -285,23 +275,14 @@ function CheckinFormInner({ token }: { token: string }) {
           <>
             <input type="hidden" name="k" value={token} />
             {saved ? (
-              saved.fullName ? <input type="hidden" name="full_name" value={saved.fullName} /> : <input type="hidden" name="phone" value={saved.phone} />
-            ) : byName ? (
-              <label className="mt-4 block">
-                <span className="mb-1.5 block text-[13px] text-text-lo">{t.name}</span>
-                <input name="full_name" type="text" autoComplete="name" placeholder={t.namePlaceholder} required minLength={4} maxLength={120} className={field} />
-              </label>
+              <input type="hidden" name="phone" value={saved.phone} />
             ) : (
               <label className="mt-4 block">
                 <span className="mb-1.5 block text-[13px] text-text-lo">{t.phone}</span>
                 <input name="phone" type="tel" inputMode="numeric" autoComplete="tel" placeholder="08x-xxx-xxxx" required className={field} />
               </label>
             )}
-            {!saved && (
-              <button type="button" onClick={() => setByName((v) => !v)} className="mt-2 cursor-pointer border-none bg-transparent p-0 font-body text-[13px] text-volt underline">
-                {byName ? t.usePhone : t.useName}
-              </button>
-            )}
+            {!saved && <p className="mt-2 mb-0 text-[12.5px] leading-relaxed text-text-faint">{t.noPhone}</p>}
             {result && !result.ok && <div className="mt-3 text-[13.5px] leading-relaxed text-coral">{t.reason[result.reason] ?? t.reason.error}</div>}
             <div className="mt-5 text-[13px] text-text-lo">{t.pick}</div>
             <div className="mt-2 grid grid-cols-3 gap-2.5">

@@ -10,6 +10,7 @@ import { Input, Select } from "@/components/ui/Input";
 import { bookClass, cancelBooking, createClass, deleteClass } from "@/lib/actions/classes";
 import { dayLabelTh } from "@/lib/format";
 import { CLASS_NAMES } from "@/lib/class-names";
+import { weekdayBangkok } from "@/lib/dates";
 import type { ClassRow, Member } from "@/types/database";
 
 export interface ClassWithBookings extends ClassRow {
@@ -46,7 +47,7 @@ function NewClassForm({ onClose }: { onClose: () => void }) {
           ))}
         </datalist>
         <Input name="instructor_name" placeholder="ครูผู้สอน เช่น K.Maya" />
-        <Select name="day_of_week" defaultValue={String(new Date().getDay())} aria-label="วัน">
+        <Select name="day_of_week" defaultValue={String(weekdayBangkok())} aria-label="วัน">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => (
             <option key={d} value={d}>
               {dayLabelTh(d)}

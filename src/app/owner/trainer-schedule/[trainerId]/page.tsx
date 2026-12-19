@@ -16,7 +16,17 @@ export default async function TrainerDayPage({ params, searchParams }: { params:
   const date = dateParam((await searchParams).d);
   const supabase = await createClient();
 
-  const { data: trainer } = await supabase.from("profiles").select("id, full_name, role, branch_id").eq("id", trainerId).maybeSingle();
+  const { data: trainer, error: trainerError } = await supabase.from("profiles").select("id, full_name, role, branch_id").eq("id", trainerId).maybeSingle();
+  // A failed read is not a missing trainer: say what went wrong instead of 404.
+  if (trainerError) {
+    return (
+      <div className="max-w-2xl p-4 sm:p-7">
+        <div className="rounded-xl border border-coral bg-coral-bg px-4 py-3 text-[13.5px] leading-relaxed text-text-hi">
+          โหลดข้อมูลเทรนเนอร์ไม่ได้ ส่งข้อความนี้ให้ผู้ดูแลระบบ: {trainerError.message}
+        </div>
+      </div>
+    );
+  }
   if (!trainer || trainer.role !== "trainer" || trainer.branch_id !== profile.branch_id) notFound();
 
   const [slots, clients] = await Promise.all([
@@ -31,6 +41,12 @@ export default async function TrainerDayPage({ params, searchParams }: { params:
       </Link>
       <h1 className="m-0 mb-4 font-heading text-2xl font-bold text-text-hi">ตารางของ {trainer.full_name}</h1>
       <DayNav basePath={`/owner/trainer-schedule/${trainerId}`} date={date} />
+      {/* Say so when the day could not be read, rather than looking empty. */}
+      {(slots.error || clients.error) && (
+        <div className="mb-4 rounded-xl border border-coral bg-coral-bg px-4 py-3 text-[13.5px] leading-relaxed text-text-hi">
+          โหลดตารางหรือรายชื่อลูกค้าไม่ได้ อย่าเพิ่งลงตารางทับ ส่งข้อความนี้ให้ผู้ดูแลระบบ: {[slots.error?.message, clients.error?.message].filter(Boolean).join(" / ")}
+        </div>
+      )}
       <DayBoard
         key={date}
         date={date}

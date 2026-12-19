@@ -27,7 +27,7 @@ export async function applyForAccount(_prev: SignupState, formData: FormData): P
   if (!fullName) return fail("กรอกชื่อที่ใช้เรียก");
   if (fullName.length > 60) return fail("ชื่อยาวเกินไป");
   if (!LOGIN_ID_PATTERN.test(loginId)) return fail("ไอดีใช้ได้เฉพาะ a-z ตัวเลข จุด ขีด ยาว 2 ถึง 30 ตัว");
-  if (password.length < 6) return fail("รหัสผ่านต้องยาวอย่างน้อย 6 ตัว");
+  if (password.length < 8) return fail("รหัสผ่านต้องยาวอย่างน้อย 8 ตัว");
   if (password !== confirm) return fail("รหัสผ่านสองช่องไม่ตรงกัน");
 
   if (await adminKeyProblem()) return fail("ระบบยังไม่พร้อมรับสมัคร แจ้งเจ้าของยิม");

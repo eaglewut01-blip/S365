@@ -46,6 +46,9 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
+// A value the seller can see but not change (package-only selling).
+const lockedBox = "rounded-lg border border-border bg-panel-raised px-3 py-2 text-[13.5px] text-text-hi";
+
 const toggleClass = (active: boolean) =>
   `cursor-pointer rounded-lg border px-3.5 py-2 font-body text-[13.5px] font-semibold ${
     active ? "border-volt bg-volt/10 text-volt" : "border-border bg-transparent text-text-lo hover:text-text-hi"
@@ -103,6 +106,8 @@ function SaleForm({
   currentUserId,
   branchId,
   sellerLocked,
+  packageOnly,
+  ptPackages = [],
   nextCode,
   onDone,
 }: {
@@ -112,6 +117,8 @@ function SaleForm({
   currentUserId: string;
   branchId: string;
   sellerLocked?: boolean;
+  packageOnly?: boolean;
+  ptPackages?: Package[];
   nextCode?: string;
   onDone: (result: SaleResult) => void;
 }) {
@@ -136,6 +143,7 @@ function SaleForm({
   const [bonus, setBonus] = useState("");
   const [perHour, setPerHour] = useState("");
   const [ptTyped, setPtTyped] = useState("");
+  const [ptPackageId, setPtPackageId] = useState("");
   const [seller2, setSeller2] = useState("");
   const [share2Typed, setShare2Typed] = useState("");
   const [error, setError] = useState("");
@@ -189,9 +197,11 @@ function SaleForm({
   const hasLength = baseMonths + baseDays > 0;
   const endsOn = endsTyped || (hasLength && startsOn ? membershipEnd(startsOn, baseMonths, n(extraMonths), baseDays + n(extraDays)) : "");
   const membershipLabel = isCustom ? membershipSaleName(null, n(customMonths), n(customDays), n(extraMonths), n(extraDays)) : pkg ? membershipSaleName(pkg.name, 0, 0, n(extraMonths), n(extraDays)) : "";
-  const h = Math.max(0, Math.floor(Number(hours) || 0));
-  const free = Math.max(0, Math.floor(Number(bonus) || 0));
-  const ptAmount = ptTyped || (h > 0 && Number(perHour) > 0 ? String(Math.round(h * Number(perHour))) : "");
+  // Package-only sellers (trainers): PT hours and price come from a PT package.
+  const ptPkg = ptPackages.find((p) => p.id === ptPackageId);
+  const h = packageOnly ? (ptPkg?.sessions ?? 0) : Math.max(0, Math.floor(Number(hours) || 0));
+  const free = packageOnly ? (ptPkg?.bonus_sessions ?? 0) : Math.max(0, Math.floor(Number(bonus) || 0));
+  const ptAmount = packageOnly ? (ptPkg ? String(Number(ptPkg.price)) : "") : ptTyped || (h > 0 && Number(perHour) > 0 ? String(Math.round(h * Number(perHour))) : "");
   const goodsTotal = sellGoods.reduce((sum, id) => sum + (Number(goodsAmount[id]) || 0), 0);
   const total = (sellMembership ? Number(membershipAmount) || 0 : 0) + (sellPt ? Number(ptAmount) || 0 : 0) + goodsTotal;
   const nothingPicked = !sellMembership && !sellPt && sellGoods.length === 0;
@@ -341,24 +351,37 @@ function SaleForm({
                         {p.name} ({packageTerms(p)})
                       </option>
                     ))}
-                    <option value="custom">กำหนดเอง (ใส่จำนวนเดือนและวันเอง)</option>
+                    {!packageOnly && <option value="custom">กำหนดเอง (ใส่จำนวนเดือนและวันเอง)</option>}
                   </Select>
                 </Field>
-                <Field label="วันเริ่ม">
-                  <Input
-                    name="starts_on"
-                    type="date"
-                    value={startsOn}
-                    onChange={(e) => {
-                      setStartsOn(e.target.value);
-                      setEndsTyped("");
-                    }}
-                    required
-                  />
-                </Field>
-                <Field label="วันหมดอายุ (แก้ได้)">
-                  <Input name="ends_on" type="date" value={endsOn} onChange={(e) => setEndsTyped(e.target.value)} required />
-                </Field>
+                {packageOnly ? (
+                  <>
+                    <Field label="วันเริ่ม">
+                      <div className={lockedBox}>{formatDateTh(startsOn)}</div>
+                    </Field>
+                    <Field label="วันหมดอายุ">
+                      <div className={lockedBox}>{endsOn ? formatDateTh(endsOn) : "-"}</div>
+                    </Field>
+                  </>
+                ) : (
+                  <>
+                    <Field label="วันเริ่ม">
+                      <Input
+                        name="starts_on"
+                        type="date"
+                        value={startsOn}
+                        onChange={(e) => {
+                          setStartsOn(e.target.value);
+                          setEndsTyped("");
+                        }}
+                        required
+                      />
+                    </Field>
+                    <Field label="วันหมดอายุ (แก้ได้)">
+                      <Input name="ends_on" type="date" value={endsOn} onChange={(e) => setEndsTyped(e.target.value)} required />
+                    </Field>
+                  </>
+                )}
                 {isCustom && (
                   <>
                     <Field label="จำนวนเดือนที่ซื้อ">
@@ -369,12 +392,18 @@ function SaleForm({
                     </Field>
                   </>
                 )}
-                <Field label="ยอดชำระค่าสมาชิก (บาท)" className="col-span-2">
-                  <Input name="membership_amount" type="number" min={0} step="1" inputMode="numeric" value={membershipAmount} onChange={(e) => setMembershipAmount(e.target.value)} required />
+                <Field label={packageOnly ? "ราคาแพ็กเกจ (บาท)" : "ยอดชำระค่าสมาชิก (บาท)"} className="col-span-2">
+                  {packageOnly ? (
+                    <div className={lockedBox}>{pkg ? formatBaht(Number(pkg.price)) : "-"}</div>
+                  ) : (
+                    <Input name="membership_amount" type="number" min={0} step="1" inputMode="numeric" value={membershipAmount} onChange={(e) => setMembershipAmount(e.target.value)} required />
+                  )}
                 </Field>
               </div>
+              {packageOnly && <p className="mt-2.5 mb-0 text-[12.5px] text-text-faint">ราคาและระยะเวลาเป็นไปตามแพ็กเกจที่เจ้าของตั้งไว้ ถ้าลูกค้าขอส่วนลดหรือของแถม ให้เคาน์เตอร์หรือเจ้าของเป็นคนบันทึก</p>}
 
               {/* Given free on top of the package; it moves the end date and costs nothing. */}
+              {!packageOnly && (
               <div className="mt-3 rounded-lg border border-dashed border-volt/50 bg-volt/5 p-3">
                 <div className="mb-2 text-[12.5px] font-semibold text-volt">แถมเพิ่มนอกแพ็กเกจ (ไม่คิดเงิน)</div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -386,12 +415,14 @@ function SaleForm({
                   </Field>
                 </div>
               </div>
+              )}
               {membershipLabel && endsOn && (
                 <div className="mt-2.5 text-[12.5px] text-text-lo">
                   จะบันทึกเป็น <span className="text-text-hi">{membershipLabel}</span> ใช้ได้ถึง <span className="text-text-hi">{formatDateTh(endsOn)}</span>
                 </div>
               )}
-              {packages.length === 0 && (
+              {packages.length === 0 && packageOnly && <p className="mt-2 mb-0 text-[12.5px] text-amber">ยังไม่มีแพ็กเกจสมาชิกที่เปิดขาย แจ้งเจ้าของสร้างที่เมนูแพ็กเกจ</p>}
+              {packages.length === 0 && !packageOnly && (
                 <p className="mt-2 mb-0 text-[12.5px] text-text-faint">
                   ยังไม่มีแพ็กเกจสำเร็จรูป ใช้ตัวเลือก กำหนดเอง ได้ หรือเจ้าของสร้างแพ็กเกจที่เมนู{" "}
                   <Link href="/owner/packages" className="text-volt">
@@ -405,6 +436,26 @@ function SaleForm({
           {sellPt && (
             <div className="rounded-lg border border-border p-3.5">
               <div className="mb-2.5 text-[13px] font-semibold text-text-hi">PT เทรนเนอร์</div>
+              {packageOnly ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Field label="แพ็กเกจ PT" className="col-span-2">
+                    <Select name="pt_package_id" value={ptPackageId} onChange={(e) => setPtPackageId(e.target.value)} required>
+                      <option value="">เลือกแพ็กเกจ PT</option>
+                      {ptPackages.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({packageTerms(p)})
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="ราคาแพ็กเกจ (บาท)">
+                    <div className={lockedBox}>{ptPkg ? formatBaht(Number(ptPkg.price)) : "-"}</div>
+                  </Field>
+                  <Field label="เทรนเนอร์ที่เทรนให้">
+                    <div className={lockedBox}>{team.find((t) => t.id === currentUserId)?.full_name ?? "ฉัน"}</div>
+                  </Field>
+                </div>
+              ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Field label="ชั่วโมงที่ซื้อ">
                   <Input name="pt_hours" type="number" min={1} step="1" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} required />
@@ -440,7 +491,9 @@ function SaleForm({
                   </Select>
                 </Field>
               </div>
-              {trainers.length === 0 && (
+              )}
+              {packageOnly && ptPackages.length === 0 && <p className="mt-2.5 mb-0 text-[12.5px] text-amber">ยังไม่มีแพ็กเกจ PT ที่เปิดขาย แจ้งเจ้าของสร้างที่เมนูแพ็กเกจ</p>}
+              {!packageOnly && trainers.length === 0 && (
                 <p className="mt-2.5 mb-0 text-[12.5px] text-amber">
                   ยังไม่มีบัญชีเทรนเนอร์ให้เลือก เจ้าของสร้างได้ที่เมนู{" "}
                   <Link href="/owner/team" className="text-volt">
@@ -518,7 +571,7 @@ function SaleForm({
             </Select>
           </Field>
           <Field label="วันที่ซื้อ">
-            <Input name="purchased_on" type="date" defaultValue={todayBangkok()} required />
+            {packageOnly ? <div className={lockedBox}>{formatDateTh(todayBangkok())}</div> : <Input name="purchased_on" type="date" defaultValue={todayBangkok()} required />}
           </Field>
           <Field label="หมายเหตุ (ไม่บังคับ)" className="col-span-2 sm:col-span-1">
             <Input name="note" placeholder="เช่น โปรพิเศษ" />
@@ -620,6 +673,8 @@ export function SellClient({
   branchId,
   missingTables,
   sellerLocked,
+  packageOnly,
+  ptPackages,
   nextCode,
 }: {
   customers: Customer[];
@@ -630,6 +685,9 @@ export function SellClient({
   missingTables: boolean;
   /** A trainer's own page: the sale is always theirs, and they have no member pages to open. */
   sellerLocked?: boolean;
+  /** Price, length and PT hours come from the owner's packages and cannot be changed (trainers). */
+  packageOnly?: boolean;
+  ptPackages?: Package[];
   nextCode?: string;
 }) {
   const [done, setDone] = useState<SaleResult | null>(null);
@@ -675,7 +733,7 @@ export function SellClient({
           </div>
         </div>
       ) : (
-        <SaleForm key={round} customers={customers} packages={packages} team={team} currentUserId={currentUserId} branchId={branchId} sellerLocked={sellerLocked} nextCode={nextCode} onDone={setDone} />
+        <SaleForm key={round} customers={customers} packages={packages} team={team} currentUserId={currentUserId} branchId={branchId} sellerLocked={sellerLocked} packageOnly={packageOnly} ptPackages={ptPackages} nextCode={nextCode} onDone={setDone} />
       )}
     </div>
   );

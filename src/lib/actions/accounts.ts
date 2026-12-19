@@ -79,7 +79,7 @@ export async function inviteMemberAccount(memberId: string, email: string) {
   return { success: true };
 }
 
-const MIN_STAFF_PASSWORD = 6;
+const MIN_STAFF_PASSWORD = 8;
 
 // "counter" is how the forms name a shared front-counter account: it is
 // stored as staff with counter_only set.

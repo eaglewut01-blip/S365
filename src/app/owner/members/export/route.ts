@@ -30,6 +30,15 @@ export async function GET(request: NextRequest) {
     fetchAll<Member>((from, to) => supabase.from("members").select("*").eq("branch_id", profile.branch_id!).neq("status", "cancelled").order("name").order("id").range(from, to)),
     supabase.from("profiles").select("id, full_name").eq("branch_id", profile.branch_id),
   ]);
+  // Never hand over a silently partial list.
+  const failed = members.error ?? trainers.error;
+  if (failed) {
+    console.error("members export failed:", failed.message);
+    return new NextResponse(`ดึงรายชื่อสมาชิกไม่ครบ จึงไม่ได้สร้างไฟล์ Excel กรุณาลองใหม่อีกครั้ง (${failed.message})`, {
+      status: 500,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
   const trainerName = new Map(((trainers.data ?? []) as { id: string; full_name: string }[]).map((t) => [t.id, t.full_name]));
   const today = todayBangkok();
 

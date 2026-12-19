@@ -35,7 +35,7 @@ function PasswordButton({ userId, name }: { userId: string; name: string }) {
         className="!w-36 py-1 text-xs"
       />
       <button
-        disabled={pending || password.length < 6}
+        disabled={pending || password.length < 8}
         onClick={() =>
           startTransition(async () => {
             const res = await setStaffPassword(userId, password);
@@ -284,7 +284,7 @@ export function TeamClient({
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[1.3fr_1fr_1fr_0.9fr_auto]">
           <Input name="full_name" placeholder="ชื่อที่ใช้เรียก เช่น Tar" required className="col-span-2 sm:col-span-1" />
           <Input name="login_id" placeholder="ไอดี เช่น tar" autoCapitalize="none" autoComplete="off" spellCheck={false} required />
-          <Input name="password" placeholder="รหัสผ่าน 6 ตัวขึ้นไป" autoComplete="off" minLength={6} required />
+          <Input name="password" placeholder="รหัสผ่าน 8 ตัวขึ้นไป" autoComplete="off" minLength={8} required />
           <Select name="role" defaultValue="trainer">
             <option value="trainer">เทรนเนอร์</option>
             <option value="staff">เซลล์ / พนักงาน</option>
@@ -302,7 +302,7 @@ export function TeamClient({
         <summary className="cursor-pointer font-heading text-[15px] text-text-hi">สร้างหลายคนพร้อมกัน</summary>
         <form action={bulkAction} className="mt-3">
           <p className="m-0 mb-2 text-[12.5px] leading-relaxed text-text-lo">
-            พิมพ์บรรทัดละคน คั่นด้วยเครื่องหมายจุลภาค: <span className="text-text-hi">ชื่อ, ไอดี, รหัสผ่าน</span> เช่น <span className="text-text-hi">Tar, tar, 123456</span>
+            พิมพ์บรรทัดละคน คั่นด้วยเครื่องหมายจุลภาค: <span className="text-text-hi">ชื่อ, ไอดี, รหัสผ่าน</span> เช่น <span className="text-text-hi">Tar, tar, tar12345</span>
           </p>
           <textarea
             name="lines"

@@ -35,14 +35,14 @@ export async function doorEventsSince(since: string): Promise<DoorEvent[]> {
   const [checkins, attempts, signed] = await Promise.all([
     supabase
       .from("checkins")
-      .select("id, checked_in_at, activity, member:members(id, name, membership_expires_on, pt_total, pt_remaining)")
+      .select("id, checked_in_at, activity, member_id")
       .eq("branch_id", profile.branch_id)
       .gt("checked_in_at", from)
       .order("checked_in_at")
       .limit(20),
     supabase
       .from("checkin_attempts")
-      .select("id, created_at, reason, member:members(id, name, membership_expires_on, pt_total, pt_remaining)")
+      .select("id, created_at, reason, member_id")
       .eq("branch_id", profile.branch_id)
       .gt("created_at", from)
       .order("created_at")
@@ -58,28 +58,42 @@ export async function doorEventsSince(since: string): Promise<DoorEvent[]> {
       .limit(20),
   ]);
 
-  type MemberRef = { id: string; name: string; membership_expires_on: string | null; pt_total?: number; pt_remaining?: number } | null;
-  const events: DoorEvent[] = [];
-  for (const row of (checkins.data ?? []) as unknown as { id: string; checked_in_at: string; activity: VisitActivity | null; member: MemberRef }[]) {
-    if (!row.member) continue;
-    events.push({ id: `c-${row.id}`, at: row.checked_in_at, type: "checkin", memberId: row.member.id, name: row.member.name, activity: row.activity, expiresOn: row.member.membership_expires_on, ptTotal: row.member.pt_total, ptLeft: row.member.pt_remaining, reason: null });
-  }
-  for (const row of (attempts.data ?? []) as unknown as { id: string; created_at: string; reason: DoorEvent["reason"]; member: MemberRef }[]) {
-    if (!row.member) continue;
-    events.push({ id: `a-${row.id}`, at: row.created_at, type: "blocked", memberId: row.member.id, name: row.member.name, activity: null, expiresOn: row.member.membership_expires_on, ptTotal: row.member.pt_total, ptLeft: row.member.pt_remaining, reason: row.reason });
-  }
-  // Names for signed PT sessions are looked up separately; see lib/supabase/lookup.ts.
+  const checkinRows = (checkins.data ?? []) as { id: string; checked_in_at: string; activity: VisitActivity | null; member_id: string }[];
+  const attemptRows = (attempts.data ?? []) as { id: string; created_at: string; reason: DoorEvent["reason"]; member_id: string }[];
   const signedRows = (signed.data ?? []) as { id: string; logged_at: string; member_id: string; trainer_id: string }[];
-  if (signedRows.length > 0) {
-    const [clients, trainers] = await Promise.all([
-      byId<{ id: string; name: string; pt_remaining: number }>(supabase, "members", "id, name, pt_remaining", signedRows.map((r) => r.member_id)),
-      byId<{ id: string; full_name: string }>(supabase, "profiles", "id, full_name", signedRows.map((r) => r.trainer_id)),
-    ]);
-    for (const row of signedRows) {
-      const client = clients.get(row.member_id);
-      if (!client) continue;
-      events.push({ id: `p-${row.id}`, at: row.logged_at, type: "pt", memberId: client.id, name: client.name, activity: null, expiresOn: null, reason: null, trainer: trainers.get(row.trainer_id)?.full_name ?? "", ptLeft: client.pt_remaining });
-    }
+
+  // Members and trainers are looked up separately rather than embedded; see lib/supabase/lookup.ts.
+  const [members, trainers] = await Promise.all([
+    byId<{ id: string; name: string; membership_expires_on: string | null; pt_total: number; pt_remaining: number }>(
+      supabase,
+      "members",
+      "id, name, membership_expires_on, pt_total, pt_remaining",
+      [...checkinRows, ...attemptRows, ...signedRows].map((r) => r.member_id)
+    ),
+    byId<{ id: string; full_name: string }>(supabase, "profiles", "id, full_name", signedRows.map((r) => r.trainer_id)),
+  ]);
+
+  // This is polled and its callers expect a list, so a failed read is logged
+  // on the server rather than returned.
+  for (const [what, error] of [["checkins", checkins.error], ["checkin_attempts", attempts.error], ["pt_sessions", signed.error], ["members", members.error], ["profiles", trainers.error]] as const) {
+    if (error) console.error(`doorEventsSince: ${what} failed:`, error.message);
+  }
+
+  const events: DoorEvent[] = [];
+  for (const row of checkinRows) {
+    const member = members.get(row.member_id);
+    if (!member) continue;
+    events.push({ id: `c-${row.id}`, at: row.checked_in_at, type: "checkin", memberId: member.id, name: member.name, activity: row.activity, expiresOn: member.membership_expires_on, ptTotal: member.pt_total, ptLeft: member.pt_remaining, reason: null });
+  }
+  for (const row of attemptRows) {
+    const member = members.get(row.member_id);
+    if (!member) continue;
+    events.push({ id: `a-${row.id}`, at: row.created_at, type: "blocked", memberId: member.id, name: member.name, activity: null, expiresOn: member.membership_expires_on, ptTotal: member.pt_total, ptLeft: member.pt_remaining, reason: row.reason });
+  }
+  for (const row of signedRows) {
+    const client = members.get(row.member_id);
+    if (!client) continue;
+    events.push({ id: `p-${row.id}`, at: row.logged_at, type: "pt", memberId: client.id, name: client.name, activity: null, expiresOn: null, reason: null, trainer: trainers.get(row.trainer_id)?.full_name ?? "", ptLeft: client.pt_remaining });
   }
   return events.sort((a, b) => a.at.localeCompare(b.at));
 }

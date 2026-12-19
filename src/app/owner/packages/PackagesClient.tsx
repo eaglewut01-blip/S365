@@ -180,7 +180,7 @@ export function PackagesClient({
 
   const groups: { kind: PackageKind; title: string }[] = [
     { kind: "membership", title: "แพ็กเกจสมาชิก" },
-    { kind: "pt", title: "แพ็กเกจ PT เทรนเนอร์ (ไม่จำเป็นต้องสร้าง การขาย PT กรอกชั่วโมงและราคาเองได้)" },
+    { kind: "pt", title: "แพ็กเกจ PT เทรนเนอร์ (เทรนเนอร์ขาย PT ได้เฉพาะแพ็กเกจที่สร้างไว้ตรงนี้ ส่วนเคาน์เตอร์กรอกชั่วโมงและราคาเองได้)" },
   ];
 
   return (

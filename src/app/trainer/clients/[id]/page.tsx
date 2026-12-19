@@ -17,7 +17,20 @@ export default async function TrainerClientPage({ params }: { params: Promise<{ 
   const { id } = await params;
   const supabase = await createClient();
 
-  const { data: member } = await supabase.from("members").select("*").eq("id", id).eq("pt_trainer_id", trainer.id).maybeSingle<Member>();
+  const { data: member, error: memberError } = await supabase.from("members").select("*").eq("id", id).eq("pt_trainer_id", trainer.id).maybeSingle<Member>();
+  // A failed read is not a missing client: say what went wrong instead of 404.
+  if (memberError) {
+    return (
+      <div className="mx-auto max-w-2xl p-4 sm:p-7">
+        <Link href="/trainer/clients" className="mb-3 inline-flex items-center gap-1.5 text-[13px] text-text-lo no-underline hover:text-text-hi">
+          <ArrowLeft size={14} /> ลูกค้าของฉัน
+        </Link>
+        <div className="rounded-xl border border-coral bg-coral-bg px-4 py-3 text-[13.5px] leading-relaxed text-text-hi">
+          โหลดข้อมูลลูกค้าไม่ได้ ลองใหม่อีกครั้ง หรือส่งข้อความนี้ให้ผู้ดูแลระบบ: {memberError.message}
+        </div>
+      </div>
+    );
+  }
   if (!member || member.pt_trainer_id !== trainer.id) notFound();
 
   const [sessionsResult, purchasesResult] = await Promise.all([
@@ -74,6 +87,12 @@ export default async function TrainerClientPage({ params }: { params: Promise<{ 
         </Link>
       </div>
 
+      {(sessionsResult.error || purchasesResult.error) && (
+        <div className="mt-4 rounded-xl border border-coral bg-coral-bg px-4 py-3 text-[13.5px] leading-relaxed text-text-hi">
+          โหลดประวัติการเทรนหรือรายการซื้อไม่ได้ ส่งข้อความนี้ให้ผู้ดูแลระบบ: {[sessionsResult.error?.message, purchasesResult.error?.message].filter(Boolean).join(" / ")}
+        </div>
+      )}
+
       <h2 className="mt-7 mb-2 font-heading text-[15px] text-text-hi">เทรนกับฉันแล้ว {sessions.reduce((n, s) => n + (s.hours ?? 1), 0)} ชั่วโมง</h2>
       <div className="flex flex-col gap-2">
         {sessions.map((s) => (
@@ -84,7 +103,7 @@ export default async function TrainerClientPage({ params }: { params: Promise<{ 
             <SignatureView signature={s.signature} image={s.signature_image} className="h-11 w-24 flex-shrink-0 rounded-md" />
           </div>
         ))}
-        {sessions.length === 0 && <div className="text-[13px] text-text-faint">ยังไม่มีการเซ็นรับการเทรนในระบบนี้</div>}
+        {sessions.length === 0 && !sessionsResult.error && <div className="text-[13px] text-text-faint">ยังไม่มีการเซ็นรับการเทรนในระบบนี้</div>}
       </div>
 
       <h2 className="mt-7 mb-2 font-heading text-[15px] text-text-hi">รายการซื้อที่เกี่ยวกับฉัน</h2>
@@ -99,7 +118,7 @@ export default async function TrainerClientPage({ params }: { params: Promise<{ 
             </div>
           </div>
         ))}
-        {purchases.length === 0 && <div className="text-[13px] text-text-faint">ยังไม่มีรายการที่คุณขายหรือเป็นเทรนเนอร์</div>}
+        {purchases.length === 0 && !purchasesResult.error && <div className="text-[13px] text-text-faint">ยังไม่มีรายการที่คุณขายหรือเป็นเทรนเนอร์</div>}
       </div>
     </div>
   );
