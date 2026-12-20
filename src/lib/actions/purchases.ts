@@ -225,9 +225,20 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
       ptPkg = data;
       if (!ptPkg) return { error: "ไม่พบแพ็กเกจ PT นี้ หรือเจ้าของปิดการขายแล้ว" };
       if (ptPkg.sessions < 1) return { error: "แพ็กเกจ PT นี้ยังไม่ได้ใส่จำนวนชั่วโมง แจ้งเจ้าของแก้ที่เมนูแพ็กเกจ" };
+      hours = ptPkg.sessions;
+      bonus = ptPkg.bonus_sessions;
+    } else if (hours >= 1) {
+      // Hours typed in are allowed only while the branch has no PT package.
+      const { count, error: countError } = await supabase.from("packages").select("id", { count: "exact", head: true }).eq("branch_id", staffer.branch_id).eq("kind", "pt").eq("active", true).gte("sessions", 1);
+      if (countError) return { error: countError.message };
+      if ((count ?? 0) > 0) return { error: "เลือกแพ็กเกจ PT ที่เจ้าของตั้งไว้ (รีเฟรชหน้าแล้วลองใหม่)" };
+      if (hours > 1000) return { error: "จำนวนชั่วโมง PT ไม่ถูกต้อง" };
+      if (!Number.isFinite(bonus) || bonus < 0 || bonus > hours) return { error: "ชั่วโมงแถมต้องไม่เกินชั่วโมงที่ซื้อ" };
+      if (!(Number(field("pt_amount") || 0) > 0)) return { error: "ยอดชำระค่า PT ต้องมากกว่า 0 บาท" };
+    } else {
+      hours = 0;
+      bonus = 0;
     }
-    hours = ptPkg ? ptPkg.sessions : 0;
-    bonus = ptPkg ? ptPkg.bonus_sessions : 0;
   }
 
   // Goods sold at the counter (whey, a gym shirt). The form sends an amount

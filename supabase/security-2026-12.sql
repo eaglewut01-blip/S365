@@ -298,6 +298,20 @@ begin
     new.starts_on := null;
     new.ends_on := null;
     new.trainer_id := null;
+  elsif new.kind = 'pt' and new.package_id is null and not exists (
+    select 1 from public.packages where branch_id = v_branch and kind = 'pt' and active and sessions >= 1
+  ) then
+    -- สาขายังไม่มีแพ็กเกจ PT: เทรนเนอร์กรอกชั่วโมงและราคาเองได้ แต่ต้องมากกว่า 0
+    -- (เมื่อเจ้าของสร้างแพ็กเกจ PT แล้ว จะกลับไปขายได้เฉพาะแพ็กเกจ)
+    if new.amount is null or new.amount <= 0 then
+      raise exception 'ยอดชำระค่า PT ต้องมากกว่า 0 บาท' using errcode = '22023';
+    end if;
+    if new.pt_sessions is null or new.pt_sessions < 1 or new.pt_sessions > 2000 then
+      raise exception 'จำนวนชั่วโมง PT ไม่ถูกต้อง' using errcode = '22023';
+    end if;
+    new.trainer_id := auth.uid();
+    new.starts_on := null;
+    new.ends_on := null;
   elsif new.kind in ('membership', 'pt') then
     select * into v_pkg from public.packages
      where id = new.package_id and branch_id = v_branch and kind = new.kind and active;

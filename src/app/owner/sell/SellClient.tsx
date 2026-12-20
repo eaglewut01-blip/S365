@@ -199,9 +199,11 @@ function SaleForm({
   const membershipLabel = isCustom ? membershipSaleName(null, n(customMonths), n(customDays), n(extraMonths), n(extraDays)) : pkg ? membershipSaleName(pkg.name, 0, 0, n(extraMonths), n(extraDays)) : "";
   // Package-only sellers (trainers): PT hours and price come from a PT package.
   const ptPkg = ptPackages.find((p) => p.id === ptPackageId);
-  const h = packageOnly ? (ptPkg?.sessions ?? 0) : Math.max(0, Math.floor(Number(hours) || 0));
-  const free = packageOnly ? (ptPkg?.bonus_sessions ?? 0) : Math.max(0, Math.floor(Number(bonus) || 0));
-  const ptAmount = packageOnly ? (ptPkg ? String(Number(ptPkg.price)) : "") : ptTyped || (h > 0 && Number(perHour) > 0 ? String(Math.round(h * Number(perHour))) : "");
+  // Trainers pick a PT package when the owner has made one; until then they type hours and price.
+  const ptLocked = Boolean(packageOnly) && ptPackages.length > 0;
+  const h = ptLocked ? (ptPkg?.sessions ?? 0) : Math.max(0, Math.floor(Number(hours) || 0));
+  const free = ptLocked ? (ptPkg?.bonus_sessions ?? 0) : Math.max(0, Math.floor(Number(bonus) || 0));
+  const ptAmount = ptLocked ? (ptPkg ? String(Number(ptPkg.price)) : "") : ptTyped || (h > 0 && Number(perHour) > 0 ? String(Math.round(h * Number(perHour))) : "");
   const goodsTotal = sellGoods.reduce((sum, id) => sum + (Number(goodsAmount[id]) || 0), 0);
   const total = (sellMembership ? Number(membershipAmount) || 0 : 0) + (sellPt ? Number(ptAmount) || 0 : 0) + goodsTotal;
   const nothingPicked = !sellMembership && !sellPt && sellGoods.length === 0;
@@ -436,7 +438,7 @@ function SaleForm({
           {sellPt && (
             <div className="rounded-lg border border-border p-3.5">
               <div className="mb-2.5 text-[13px] font-semibold text-text-hi">PT เทรนเนอร์</div>
-              {packageOnly ? (
+              {ptLocked ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <Field label="แพ็กเกจ PT" className="col-span-2">
                     <Select name="pt_package_id" value={ptPackageId} onChange={(e) => setPtPackageId(e.target.value)} required>
@@ -478,9 +480,12 @@ function SaleForm({
                   />
                 </Field>
                 <Field label="ยอดชำระค่า PT (บาท)">
-                  <Input name="pt_amount" type="number" min={0} step="1" inputMode="numeric" value={ptAmount} onChange={(e) => setPtTyped(e.target.value)} required />
+                  <Input name="pt_amount" type="number" min={packageOnly ? 1 : 0} step="1" inputMode="numeric" value={ptAmount} onChange={(e) => setPtTyped(e.target.value)} required />
                 </Field>
                 <Field label="เทรนเนอร์ที่เทรนให้" className="col-span-2">
+                  {packageOnly ? (
+                    <div className={lockedBox}>{team.find((t) => t.id === currentUserId)?.full_name ?? "ฉัน"}</div>
+                  ) : (
                   <Select name="pt_trainer_id" key={customer?.id ?? "new"} defaultValue={customer?.pt_trainer_id ?? (sellerLocked ? currentUserId : "")} required>
                     <option value="">เลือกเทรนเนอร์</option>
                     {trainers.map((t) => (
@@ -489,10 +494,11 @@ function SaleForm({
                       </option>
                     ))}
                   </Select>
+                  )}
                 </Field>
               </div>
               )}
-              {packageOnly && ptPackages.length === 0 && <p className="mt-2.5 mb-0 text-[12.5px] text-amber">ยังไม่มีแพ็กเกจ PT ที่เปิดขาย แจ้งเจ้าของสร้างที่เมนูแพ็กเกจ</p>}
+              {packageOnly && ptPackages.length === 0 && <p className="mt-2.5 mb-0 text-[12.5px] text-text-faint">ใส่ชั่วโมงและยอดชำระตามที่ตกลงกับลูกค้า (ยอดต้องมากกว่า 0) ถ้าเจ้าของสร้างแพ็กเกจ PT ไว้ที่เมนูแพ็กเกจ หน้านี้จะเปลี่ยนเป็นเลือกจากแพ็กเกจแทน</p>}
               {!packageOnly && trainers.length === 0 && (
                 <p className="mt-2.5 mb-0 text-[12.5px] text-amber">
                   ยังไม่มีบัญชีเทรนเนอร์ให้เลือก เจ้าของสร้างได้ที่เมนู{" "}
