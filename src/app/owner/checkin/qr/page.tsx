@@ -41,7 +41,7 @@ export default async function CheckinQrPage() {
         </Link>
         <h1 className="mt-2 font-body text-xl font-bold">ป้าย QR เช็กอินหน้ายิม</h1>
         <p className="mt-1 font-body text-sm leading-relaxed text-neutral-600">
-          พิมพ์ป้ายนี้ตั้งไว้ที่เคาน์เตอร์ ลูกค้าเปิดกล้องมือถือสแกน กรอกเบอร์โทรที่ลงทะเบียนไว้ แล้วกดเช็กอิน
+          พิมพ์ป้ายนี้ตั้งไว้ที่เคาน์เตอร์ ลูกค้าเปิดกล้องมือถือสแกน กรอกชื่อหรือเบอร์โทรที่ลงทะเบียนไว้ แล้วเลือกกิจกรรมเพื่อเช็กอิน
           สแกนซ้ำภายใน 3 ชั่วโมงจะไม่นับเพิ่ม
         </p>
         {error && (
@@ -78,9 +78,9 @@ export default async function CheckinQrPage() {
           <p className="font-body text-base leading-relaxed">
             1. เปิดกล้องมือถือสแกน QR
             <br />
-            2. กรอกเบอร์โทรที่ลงทะเบียนไว้
+            2. กรอกชื่อหรือเบอร์โทรที่ลงทะเบียนไว้
             <br />
-            3. กดเช็กอิน
+            3. เลือกกิจกรรมเพื่อเช็กอิน
           </p>
           {branch?.name && <p className="mt-4 font-body text-sm text-neutral-500">{branch.name}</p>}
         </div>

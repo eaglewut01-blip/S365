@@ -15,18 +15,22 @@ const T = {
   th: {
     title: "เช็กอินเข้ายิม",
     hello: (n: string) => `สวัสดีคุณ${n}`,
-    phone: "เบอร์โทรที่ลงทะเบียนไว้ (กรอกครั้งแรกครั้งเดียว)",
-    noPhone: "ไม่ได้ลงทะเบียนเบอร์โทรไว้ เช็กอินที่เคาน์เตอร์ได้เลย พนักงานจะเพิ่มเบอร์ให้ ครั้งหน้าสแกนเองได้",
+    identifier: "ชื่อหรือเบอร์โทรที่ลงทะเบียนไว้",
+    placeholder: "ชื่อ หรือ เบอร์โทร",
+    hint: "กรอกอย่างใดอย่างหนึ่ง ถ้าใช้ชื่อ ให้พิมพ์ชื่อตามที่สมัครไว้ให้ครบ",
+    privateReceipt: "หากต้องการดูวันหมดอายุหรือชั่วโมง PT ให้เช็กอินด้วยเบอร์โทร",
     pick: "วันนี้มาเล่นอะไร กดเพื่อเช็กอิน",
     working: "กำลังเช็กอิน...",
-    notYou: (n: string) => `ไม่ใช่คุณ${n} ใช้เบอร์อื่น`,
+    notYou: "เปลี่ยนชื่อหรือเบอร์โทร",
     activity: { weights: "เวท", cardio: "คาร์ดิโอ", class: "เข้าคลาส" } as Record<VisitActivity, string>,
     reason: {
       bad_link: "QR นี้ใช้ไม่ได้แล้ว กรุณาสแกนป้ายที่หน้าเคาน์เตอร์อีกครั้ง",
       bad_phone: "กรอกเบอร์โทรให้ครบ 10 หลัก",
+      bad_name: "กรุณากรอกชื่อที่ลงทะเบียนไว้หรือเบอร์โทร",
+      name_help: "เช็กอินด้วยชื่อนี้ไม่ได้ กรุณาตรวจชื่อให้ครบ ลองใช้เบอร์โทร หรือแจ้งพนักงานที่เคาน์เตอร์",
       not_found: "ไม่พบเบอร์นี้ในระบบสมาชิก กรุณาเช็กอินที่เคาน์เตอร์",
       ask_staff: "เบอร์นี้ตรงกับสมาชิกมากกว่าหนึ่งคน กรุณาเช็กอินที่เคาน์เตอร์",
-      slow_down: "มีการลองเบอร์ที่ไม่ถูกต้องหลายครั้ง รอสักครู่แล้วลองใหม่ หรือเช็กอินที่เคาน์เตอร์",
+      slow_down: "ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่ หรือเช็กอินที่เคาน์เตอร์",
       error: "ระบบขัดข้อง ลองใหม่อีกครั้ง หรือแจ้งพนักงานที่เคาน์เตอร์",
     } as Record<string, string>,
     blockedTitle: "ยังเช็กอินไม่ได้",
@@ -55,18 +59,22 @@ const T = {
   en: {
     title: "Gym check-in",
     hello: (n: string) => `Hello ${n}`,
-    phone: "Your registered phone number (first time only)",
-    noPhone: "No phone number registered? Check in at the front desk; staff can add your number so you can scan next time.",
+    identifier: "Registered name or phone number",
+    placeholder: "Name or phone number",
+    hint: "Enter either one. If using your name, type it in full as registered.",
+    privateReceipt: "To see your membership expiry and PT hours, check in with your phone number.",
     pick: "What are you training today? Tap to check in",
     working: "Checking in...",
-    notYou: (n: string) => `Not ${n}? Use another number`,
+    notYou: "Use another name or phone number",
     activity: { weights: "Weights", cardio: "Cardio", class: "Class" } as Record<VisitActivity, string>,
     reason: {
       bad_link: "This QR code no longer works. Please scan the sign at the front desk again.",
       bad_phone: "Please enter the full phone number.",
+      bad_name: "Enter your registered name or phone number.",
+      name_help: "Unable to check in with this name. Check the spelling, use your phone number or ask at the front desk.",
       not_found: "We could not find this number in our members. Please check in at the front desk.",
       ask_staff: "This number matches more than one member. Please check in at the front desk.",
-      slow_down: "Too many wrong numbers were tried. Please wait a moment, or check in at the front desk.",
+      slow_down: "Too many attempts. Please wait a moment or check in at the front desk.",
       error: "Something went wrong. Please try again, or ask at the front desk.",
     } as Record<string, string>,
     blockedTitle: "Cannot check in yet",
@@ -163,14 +171,22 @@ function Done({ result, lang, t }: { result: Extract<CheckinResult, { ok: true }
       <div className="rounded-2xl border border-border bg-panel p-7 text-center">
         <CircleCheck size={52} className="mx-auto text-mint" strokeWidth={1.8} />
         <h1 className="m-0 mt-3 font-heading text-[28px] leading-tight tracking-wide text-text-hi">{result.new ? t.done : t.already}</h1>
-        <p className="mt-1.5 mb-0 text-[15px] text-text-lo">
-          {t.entered(result.name, formatTimeTh(result.checked_in_at))}
-          {result.activity ? ` · ${t.activity[result.activity]}` : ""}
-        </p>
-        <Balances lang={lang} t={t} expiresOn={result.expires_on} daysLeft={result.days_left} ptTotal={result.pt_total} ptRemaining={result.pt_remaining} />
+        {result.byName ? (
+          <p className="mt-3 mb-0 text-sm text-text-lo">{t.privateReceipt}</p>
+        ) : (
+          <>
+            <p className="mt-1.5 mb-0 text-[15px] text-text-lo">
+              {t.entered(result.name, formatTimeTh(result.checked_in_at))}
+              {result.activity ? ` · ${t.activity[result.activity]}` : ""}
+            </p>
+            <Balances lang={lang} t={t} expiresOn={result.expires_on} daysLeft={result.days_left} ptTotal={result.pt_total} ptRemaining={result.pt_remaining} />
+          </>
+        )}
       </div>
-      <p className="mt-3 mb-0 text-center text-[12.5px] text-text-faint">{t.next}</p>
-      <PromotionCards promotions={result.promotions} t={t} />
+      {!result.byName && <>
+        <p className="mt-3 mb-0 text-center text-[12.5px] text-text-faint">{t.next}</p>
+        <PromotionCards promotions={result.promotions} t={t} />
+      </>}
     </div>
   );
 }
@@ -185,7 +201,7 @@ function readSaved(): Saved | null {
   try {
     const saved = JSON.parse(window.localStorage.getItem(SAVED_KEY) ?? "null");
     if (!saved || typeof saved.name !== "string") return null;
-    // Devices that used to check in by name (now closed) are asked for a phone number.
+    // Only remember a successful phone check-in.
     if (typeof saved.phone === "string" && saved.phone) return { phone: saved.phone, name: saved.name };
     return null;
   } catch {
@@ -222,12 +238,13 @@ export function CheckinForm({ token }: { token: string }) {
 
 function CheckinFormInner({ token }: { token: string }) {
   const [saved, setSaved] = useState(readSaved);
+  const [identifier, setIdentifier] = useState("");
   const [lang, setLang] = useState<Lang>(readLang);
   const t = T[lang];
   const [result, formAction, pending] = useActionState(async (prev: CheckinResult | null, formData: FormData) => {
     const res = await selfCheckin(prev, formData);
     if (res.ok) {
-      store(SAVED_KEY, JSON.stringify({ phone: String(formData.get("phone") || ""), name: res.name }));
+      if (!res.byName) store(SAVED_KEY, JSON.stringify({ phone: String(formData.get("identifier") || "").trim(), name: res.name }));
     } else if (res.reason === "not_found" || res.reason === "ask_staff" || res.reason === "bad_phone") {
       // The saved details no longer match one member: ask for them again.
       store(SAVED_KEY, null);
@@ -275,15 +292,18 @@ function CheckinFormInner({ token }: { token: string }) {
           <>
             <input type="hidden" name="k" value={token} />
             {saved ? (
-              <input type="hidden" name="phone" value={saved.phone} />
+              <input type="hidden" name="identifier" value={saved.phone} />
             ) : (
               <label className="mt-4 block">
-                <span className="mb-1.5 block text-[13px] text-text-lo">{t.phone}</span>
-                <input name="phone" type="tel" inputMode="numeric" autoComplete="tel" placeholder="08x-xxx-xxxx" required className={field} />
+                <span className="mb-1.5 block text-[15px] text-text-lo">{t.identifier}</span>
+                <input name="identifier" type="text" autoComplete="off" spellCheck={false}
+                  placeholder={t.placeholder} required maxLength={120} className={field}
+                  value={identifier} onChange={e => setIdentifier(e.target.value)} readOnly={pending}
+                  aria-describedby="checkin-hint" />
               </label>
             )}
-            {!saved && <p className="mt-2 mb-0 text-[12.5px] leading-relaxed text-text-faint">{t.noPhone}</p>}
-            {result && !result.ok && <div className="mt-3 text-[13.5px] leading-relaxed text-coral">{t.reason[result.reason] ?? t.reason.error}</div>}
+            {!saved && <p id="checkin-hint" className="mt-2 mb-0 text-[13px] leading-relaxed text-text-lo">{t.hint}</p>}
+            {result && !result.ok && <div role="alert" className="mt-3 text-[13.5px] leading-relaxed text-coral">{t.reason[result.reason] ?? t.reason.error}</div>}
             <div className="mt-5 text-[13px] text-text-lo">{t.pick}</div>
             <div className="mt-2 grid grid-cols-3 gap-2.5">
               {ACTIVITIES.map((activity) => {
@@ -313,7 +333,7 @@ function CheckinFormInner({ token }: { token: string }) {
                 }}
                 className="mt-5 block w-full cursor-pointer border-none bg-transparent text-center font-body text-[12.5px] text-text-faint underline hover:text-text-lo"
               >
-                {t.notYou(saved.name)}
+                {t.notYou}
               </button>
             )}
           </>
