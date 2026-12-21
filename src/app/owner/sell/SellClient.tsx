@@ -356,33 +356,31 @@ function SaleForm({
                     {!packageOnly && <option value="custom">กำหนดเอง (ใส่จำนวนเดือนและวันเอง)</option>}
                   </Select>
                 </Field>
+                <Field label="วันเริ่ม" className="col-span-2 min-w-0 sm:col-span-1">
+                  <Input
+                    name="starts_on"
+                    type="date"
+                    className="min-h-11 min-w-0 max-w-full cursor-pointer [color-scheme:dark] focus:border-volt"
+                    value={startsOn}
+                    onClick={(e) => {
+                      // Open from the whole field on browsers with a separate calendar icon.
+                      try { e.currentTarget.showPicker?.(); } catch { /* Native input still works. */ }
+                    }}
+                    onChange={(e) => {
+                      setStartsOn(e.target.value);
+                      setEndsTyped("");
+                    }}
+                    required
+                  />
+                </Field>
                 {packageOnly ? (
-                  <>
-                    <Field label="วันเริ่ม">
-                      <div className={lockedBox}>{formatDateTh(startsOn)}</div>
-                    </Field>
-                    <Field label="วันหมดอายุ">
-                      <div className={lockedBox}>{endsOn ? formatDateTh(endsOn) : "-"}</div>
-                    </Field>
-                  </>
+                  <Field label="วันหมดอายุ (คำนวณอัตโนมัติ)" className="col-span-2 sm:col-span-1">
+                    <div className={lockedBox} aria-live="polite">{endsOn ? formatDateTh(endsOn) : "-"}</div>
+                  </Field>
                 ) : (
-                  <>
-                    <Field label="วันเริ่ม">
-                      <Input
-                        name="starts_on"
-                        type="date"
-                        value={startsOn}
-                        onChange={(e) => {
-                          setStartsOn(e.target.value);
-                          setEndsTyped("");
-                        }}
-                        required
-                      />
-                    </Field>
-                    <Field label="วันหมดอายุ (แก้ได้)">
-                      <Input name="ends_on" type="date" value={endsOn} onChange={(e) => setEndsTyped(e.target.value)} required />
-                    </Field>
-                  </>
+                  <Field label="วันหมดอายุ (แก้ได้)" className="col-span-2 min-w-0 sm:col-span-1">
+                    <Input name="ends_on" type="date" className="min-h-11 min-w-0 max-w-full [color-scheme:dark]" value={endsOn} onChange={(e) => setEndsTyped(e.target.value)} required />
+                  </Field>
                 )}
                 {isCustom && (
                   <>
@@ -403,6 +401,12 @@ function SaleForm({
                 </Field>
               </div>
               {packageOnly && <p className="mt-2.5 mb-0 text-[12.5px] text-text-faint">ราคาและระยะเวลาเป็นไปตามแพ็กเกจที่เจ้าของตั้งไว้ ถ้าลูกค้าขอส่วนลดหรือของแถม ให้เคาน์เตอร์หรือเจ้าของเป็นคนบันทึก</p>}
+              {startsOn && startsOn > suggestedStart(customer?.membership_expires_on) && (
+                <p className="mt-2.5 mb-0 text-[13px] text-amber">แพ็กเกจนี้เริ่มในอนาคต ระบบสแกนตรวจจากวันหมดอายุ ลูกค้าอาจเช็กอินได้ก่อนวันเริ่ม</p>
+              )}
+              {startsOn && customer?.membership_expires_on && startsOn <= customer.membership_expires_on && (
+                <p className="mt-2.5 mb-0 text-[13px] text-amber">วันเริ่มซ้อนกับแพ็กเกจเดิมที่หมดอายุ {formatDateTh(customer.membership_expires_on)}</p>
+              )}
 
               {/* Given free on top of the package; it moves the end date and costs nothing. */}
               {!packageOnly && (
@@ -420,7 +424,7 @@ function SaleForm({
               )}
               {membershipLabel && endsOn && (
                 <div className="mt-2.5 text-[12.5px] text-text-lo">
-                  จะบันทึกเป็น <span className="text-text-hi">{membershipLabel}</span> ใช้ได้ถึง <span className="text-text-hi">{formatDateTh(endsOn)}</span>
+                  <span className="text-text-hi">{membershipLabel}</span> เริ่ม <span className="text-text-hi">{formatDateTh(startsOn)}</span> ถึง <span className="text-text-hi">{formatDateTh(endsOn)}</span>
                 </div>
               )}
               {packages.length === 0 && packageOnly && <p className="mt-2 mb-0 text-[12.5px] text-amber">ยังไม่มีแพ็กเกจสมาชิกที่เปิดขาย แจ้งเจ้าของสร้างที่เมนูแพ็กเกจ</p>}

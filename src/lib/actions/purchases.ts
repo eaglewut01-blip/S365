@@ -4,12 +4,17 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireFullStaff, requireRole } from "@/lib/session";
 import { MEMBER_CODE_PATTERN, SALE_GOODS, goodsSaleName, membershipSaleName, normalizeMemberCode } from "@/lib/labels";
-import { membershipEnd, suggestedStart, todayBangkok } from "@/lib/dates";
+import { formatDateTh, membershipEnd, suggestedStart, todayBangkok } from "@/lib/dates";
 import type { Package, PaymentMethod } from "@/types/database";
 
 type Result = { error?: string; success?: boolean };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+function isCalendarDate(value: string) {
+  if (!DATE.test(value) || value.startsWith("0000")) return false;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 const METHODS: PaymentMethod[] = ["transfer", "credit", "cash", "other"];
 
 function refresh(memberId: string) {
@@ -261,8 +266,9 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
   let pkg: Package | null = null;
   let membershipName = "";
   let membershipAmount = Number(field("membership_amount") || 0);
-  // A trainer's membership starts the day after the current one ends (or today).
-  const startsOn = isTrainer ? suggestedStart(currentExpiry) : field("starts_on") || purchasedOn;
+  // Older trainer forms omitted starts_on. New forms submit the selected
+  // start date, independent of the purchase date and the package duration.
+  const startsOn = formData.has("starts_on") ? field("starts_on") : isTrainer ? suggestedStart(currentExpiry) : purchasedOn;
   let endsOn = isTrainer ? "" : field("ends_on");
   if (packageId) {
     if (isTrainer && packageId === "custom") return { error: "เทรนเนอร์ขายได้เฉพาะแพ็กเกจที่เจ้าของตั้งไว้" };
@@ -293,8 +299,9 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
       membershipName = membershipSaleName(pkg.name, 0, 0, extraMonths, extraDays);
     }
     if (!Number.isFinite(membershipAmount) || membershipAmount < 0) return { error: "ยอดชำระค่าสมาชิกไม่ถูกต้อง" };
-    if (!DATE.test(startsOn) || (endsOn && !DATE.test(endsOn))) return { error: "วันเริ่มหรือวันหมดอายุไม่ถูกต้อง" };
+    if (!isCalendarDate(startsOn) || (endsOn && !isCalendarDate(endsOn))) return { error: "วันเริ่มหรือวันหมดอายุไม่ถูกต้อง" };
     endsOn = endsOn || membershipEnd(startsOn, months, extraMonths, days + extraDays);
+    if (!isCalendarDate(endsOn)) return { error: "กรุณาตรวจสอบปีของวันเริ่ม" };
     if (endsOn < startsOn) return { error: "วันหมดอายุต้องไม่ก่อนวันเริ่ม" };
   }
 
@@ -395,7 +402,7 @@ export async function recordSale(formData: FormData): Promise<SaleResult> {
     });
     if (error) return { error: `${goodsLines.length ? "บันทึกสินค้าแล้ว แต่" : ""}บันทึกค่าสมาชิกไม่สำเร็จ: ${error.message}`, memberId, memberName, lines: goodsLines };
     await supabase.from("members").update({ plan: membershipName, status: "active" }).eq("id", memberId);
-    lines.push(`สมาชิก ${membershipName} ถึงวันที่ ${endsOn}`);
+    lines.push(`สมาชิก ${membershipName} เริ่ม ${formatDateTh(startsOn)} ถึง ${formatDateTh(endsOn)}`);
   }
 
   if (hours >= 1) {

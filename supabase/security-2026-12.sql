@@ -266,7 +266,7 @@ declare
   v_today date := (now() at time zone 'Asia/Bangkok')::date;
   v_member public.members%rowtype;
   v_pkg public.packages%rowtype;
-  v_latest_start date;
+  v_target date;
 begin
   if public.current_role() is distinct from 'trainer' then
     return new;
@@ -335,15 +335,13 @@ begin
       new.pt_sessions := 0;
       new.trainer_id := null;
       new.package_name := v_pkg.name;
-      -- เริ่มได้ตั้งแต่วันนี้ หรือต่อจากวันหมดอายุเดิม ไม่ล่วงหน้าไปกว่านั้น
-      v_latest_start := greatest(v_today, coalesce(v_member.membership_expires_on + 1, v_today));
-      if new.starts_on is null or new.starts_on < v_today - 1 or new.starts_on > v_latest_start then
-        raise exception 'วันเริ่มสมาชิกไม่ถูกต้อง รีเฟรชหน้าแล้วลองใหม่' using errcode = '22023';
+      -- เลือกวันเริ่มได้ แต่วันซื้อยังเป็นวันนี้ และระยะเวลาต้องตรงกับ membershipEnd
+      if new.starts_on is null or not isfinite(new.starts_on) then
+        raise exception 'กรุณาเลือกวันเริ่มสมาชิก' using errcode = '22023';
       end if;
-      if new.ends_on is null or new.ends_on < new.starts_on
-         or new.ends_on > (new.starts_on + make_interval(months => v_pkg.months + v_pkg.bonus_months, days => v_pkg.bonus_days))::date then
-        raise exception 'วันหมดอายุยาวกว่าแพ็กเกจ' using errcode = '22023';
-      end if;
+      v_target := (new.starts_on + make_interval(months => v_pkg.months + v_pkg.bonus_months))::date;
+      new.ends_on := v_target + v_pkg.bonus_days
+        - case when extract(day from v_target) < extract(day from new.starts_on) then 0 else 1 end;
     end if;
   else
     raise exception 'ประเภทการขายไม่ถูกต้อง' using errcode = '22023';
