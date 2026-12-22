@@ -15,9 +15,12 @@ const T = {
   th: {
     title: "เช็กอินเข้ายิม",
     hello: (n: string) => `สวัสดีคุณ${n}`,
-    identifier: "ชื่อหรือเบอร์โทรที่ลงทะเบียนไว้",
-    placeholder: "ชื่อ หรือ เบอร์โทร",
-    hint: "กรอกอย่างใดอย่างหนึ่ง ถ้าใช้ชื่อ ให้พิมพ์ชื่อตามที่สมัครไว้ให้ครบ",
+    hint: "กรอกเพียงช่องเดียว",
+    memberName: "ชื่อสมาชิก",
+    nameHint: "พิมพ์ชื่อให้ครบตามที่สมัครไว้",
+    or: "หรือ",
+    phone: "เบอร์โทรศัพท์",
+    phoneHint: "เบอร์ที่ใช้สมัคร",
     privateReceipt: "หากต้องการดูวันหมดอายุหรือชั่วโมง PT ให้เช็กอินด้วยเบอร์โทร",
     pick: "วันนี้มาเล่นอะไร กดเพื่อเช็กอิน",
     working: "กำลังเช็กอิน...",
@@ -28,7 +31,7 @@ const T = {
       bad_phone: "กรอกเบอร์โทรให้ครบ 10 หลัก",
       bad_name: "กรุณากรอกชื่อที่ลงทะเบียนไว้หรือเบอร์โทร",
       name_help: "เช็กอินด้วยชื่อนี้ไม่ได้ กรุณาตรวจชื่อให้ครบ ลองใช้เบอร์โทร หรือแจ้งพนักงานที่เคาน์เตอร์",
-      not_found: "ไม่พบเบอร์นี้ในระบบสมาชิก กรุณาเช็กอินที่เคาน์เตอร์",
+      not_found: "ไม่พบเบอร์นี้ ลองกรอกชื่อสมาชิกแทน หรือติดต่อเคาน์เตอร์",
       ask_staff: "เบอร์นี้ตรงกับสมาชิกมากกว่าหนึ่งคน กรุณาเช็กอินที่เคาน์เตอร์",
       slow_down: "ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่ หรือเช็กอินที่เคาน์เตอร์",
       error: "ระบบขัดข้อง ลองใหม่อีกครั้ง หรือแจ้งพนักงานที่เคาน์เตอร์",
@@ -59,9 +62,12 @@ const T = {
   en: {
     title: "Gym check-in",
     hello: (n: string) => `Hello ${n}`,
-    identifier: "Registered name or phone number",
-    placeholder: "Name or phone number",
-    hint: "Enter either one. If using your name, type it in full as registered.",
+    hint: "Fill in one field only",
+    memberName: "Member name",
+    nameHint: "Full name as registered",
+    or: "or",
+    phone: "Phone number",
+    phoneHint: "Registered phone number",
     privateReceipt: "To see your membership expiry and PT hours, check in with your phone number.",
     pick: "What are you training today? Tap to check in",
     working: "Checking in...",
@@ -72,7 +78,7 @@ const T = {
       bad_phone: "Please enter the full phone number.",
       bad_name: "Enter your registered name or phone number.",
       name_help: "Unable to check in with this name. Check the spelling, use your phone number or ask at the front desk.",
-      not_found: "We could not find this number in our members. Please check in at the front desk.",
+      not_found: "Number not found. Try your registered name or ask at the front desk.",
       ask_staff: "This number matches more than one member. Please check in at the front desk.",
       slow_down: "Too many attempts. Please wait a moment or check in at the front desk.",
       error: "Something went wrong. Please try again, or ask at the front desk.",
@@ -238,10 +244,16 @@ export function CheckinForm({ token }: { token: string }) {
 
 function CheckinFormInner({ token }: { token: string }) {
   const [saved, setSaved] = useState(readSaved);
-  const [identifier, setIdentifier] = useState("");
+  const [entry, setEntry] = useState<{ method: "name" | "phone"; value: string }>({ method: "name", value: "" });
+  const [edited, setEdited] = useState(false);
+  function edit(method: "name" | "phone", value: string) {
+    setEntry({ method, value });
+    setEdited(true);
+  }
   const [lang, setLang] = useState<Lang>(readLang);
   const t = T[lang];
   const [result, formAction, pending] = useActionState(async (prev: CheckinResult | null, formData: FormData) => {
+    setEdited(false);
     const res = await selfCheckin(prev, formData);
     if (res.ok) {
       if (!res.byName) store(SAVED_KEY, JSON.stringify({ phone: String(formData.get("identifier") || "").trim(), name: res.name }));
@@ -278,12 +290,12 @@ function CheckinFormInner({ token }: { token: string }) {
     return <div className="w-full max-w-[400px]">{langSwitch}<TurnedAway result={result} lang={lang} t={t} /></div>;
   }
 
-  const field = "w-full rounded-xl border border-border bg-panel-raised px-4 py-3.5 font-body text-[20px] tracking-wide text-text-hi outline-none placeholder:text-text-faint focus:border-volt";
+  const field = "mt-1 block w-full rounded-xl border border-border bg-panel-raised px-3 py-3 font-body text-[17px] text-text-hi outline-none placeholder:text-[15px] placeholder:text-text-lo focus:border-volt";
 
   return (
     <div className="w-full max-w-[400px]">
       {langSwitch}
-      <form action={formAction} className="rounded-2xl border border-border bg-panel p-7">
+      <form action={formAction} className="rounded-2xl border border-border bg-panel p-5 sm:p-7">
         <div className="font-heading text-[32px] leading-none tracking-wide text-text-hi">S365</div>
         <div className="mt-[3px] font-body text-[11px] font-semibold tracking-[0.3em] text-volt">FITNESS</div>
         <h1 className="m-0 mt-5 font-body text-[19px] font-semibold text-text-hi">{token && saved ? t.hello(saved.name) : t.title}</h1>
@@ -291,19 +303,31 @@ function CheckinFormInner({ token }: { token: string }) {
         {token ? (
           <>
             <input type="hidden" name="k" value={token} />
-            {saved ? (
-              <input type="hidden" name="identifier" value={saved.phone} />
-            ) : (
-              <label className="mt-4 block">
-                <span className="mb-1.5 block text-[15px] text-text-lo">{t.identifier}</span>
-                <input name="identifier" type="text" autoComplete="off" spellCheck={false}
-                  placeholder={t.placeholder} required maxLength={120} className={field}
-                  value={identifier} onChange={e => setIdentifier(e.target.value)} readOnly={pending}
-                  aria-describedby="checkin-hint" />
-              </label>
+            {/* Keep a single identifier. Typing in either field replaces the other. */}
+            <input type="hidden" name="identifier" value={saved?.phone ?? entry.value} />
+            {!saved && (
+              <fieldset className="mt-2 min-w-0 border-0 p-0">
+                <legend className="mb-3 p-0 text-[14px] text-volt">{t.hint}</legend>
+                <label className="block text-[15px] text-text-hi">
+                  {t.memberName}
+                  <input type="text" autoComplete="off" spellCheck={false} autoCorrect="off"
+                    placeholder={t.nameHint} maxLength={120} className={field}
+                    value={entry.method === "name" ? entry.value : ""}
+                    onChange={e => edit("name", e.target.value)} readOnly={pending} />
+                </label>
+                <div className="my-2 flex items-center gap-3 text-[13px] text-text-lo">
+                  <span className="h-px flex-1 bg-border" />{t.or}<span className="h-px flex-1 bg-border" />
+                </div>
+                <label className="block text-[15px] text-text-hi">
+                  {t.phone}
+                  <input type="tel" inputMode="tel" autoComplete="tel"
+                    placeholder={t.phoneHint} maxLength={40} className={field}
+                    value={entry.method === "phone" ? entry.value : ""}
+                    onChange={e => edit("phone", e.target.value)} readOnly={pending} />
+                </label>
+              </fieldset>
             )}
-            {!saved && <p id="checkin-hint" className="mt-2 mb-0 text-[13px] leading-relaxed text-text-lo">{t.hint}</p>}
-            {result && !result.ok && <div role="alert" className="mt-3 text-[13.5px] leading-relaxed text-coral">{t.reason[result.reason] ?? t.reason.error}</div>}
+            {!edited && !pending && result && !result.ok && <div role="alert" className="mt-3 text-[13.5px] leading-relaxed text-coral">{t.reason[result.reason] ?? t.reason.error}</div>}
             <div className="mt-5 text-[13px] text-text-lo">{t.pick}</div>
             <div className="mt-2 grid grid-cols-3 gap-2.5">
               {ACTIVITIES.map((activity) => {
@@ -314,7 +338,7 @@ function CheckinFormInner({ token }: { token: string }) {
                     type="submit"
                     name="activity"
                     value={activity}
-                    disabled={pending}
+                    disabled={pending || (!saved && !entry.value.trim())}
                     className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-volt bg-volt px-2 py-4 font-body text-[15px] font-semibold text-volt-ink hover:brightness-110 disabled:cursor-default disabled:opacity-50"
                   >
                     <Icon size={26} strokeWidth={2} />
@@ -327,11 +351,13 @@ function CheckinFormInner({ token }: { token: string }) {
             {saved && (
               <button
                 type="button"
+                disabled={pending}
                 onClick={() => {
                   store(SAVED_KEY, null);
                   setSaved(null);
+                  edit("name", "");
                 }}
-                className="mt-5 block w-full cursor-pointer border-none bg-transparent text-center font-body text-[12.5px] text-text-faint underline hover:text-text-lo"
+                className="mt-4 block w-full cursor-pointer border-none bg-transparent py-2 text-center font-body text-[15px] text-volt underline"
               >
                 {t.notYou}
               </button>
