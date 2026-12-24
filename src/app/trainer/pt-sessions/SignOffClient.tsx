@@ -2,10 +2,10 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChevronRight, Eraser, Search } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { SignaturePad, type SignaturePadHandle } from "@/components/SignaturePad";
+import { SignaturePad } from "@/components/SignaturePad";
 import { SignatureView } from "@/components/SignatureView";
 import { signPtSession } from "@/lib/actions/pt-sessions";
 import { formatDateTh } from "@/lib/dates";
@@ -33,7 +33,7 @@ function ClientButton({ client, onPick }: { client: SignClient; onPick: () => vo
 
 export function SignOffClient({ clients, signed, today, trainerName, startWith, loadError }: { clients: SignClient[]; signed: SignedSession[]; today: string; trainerName: string; startWith?: string; loadError?: string }) {
   const router = useRouter();
-  const pad = useRef<SignaturePadHandle>(null);
+  const confirmation = useRef<HTMLDivElement>(null);
   // Arriving from a client's page opens straight on that client.
   const [picked, setPicked] = useState<SignClient | null>(() => clients.find((c) => c.id === startWith) ?? null);
   const [signature, setSignature] = useState("");
@@ -57,7 +57,7 @@ export function SignOffClient({ clients, signed, today, trainerName, startWith, 
   };
 
   const confirm = () => {
-    if (!picked) return;
+    if (!picked || !signature || pending) return;
     setError("");
     startTransition(async () => {
       const res = await signPtSession(picked.id, signature);
@@ -92,7 +92,7 @@ export function SignOffClient({ clients, signed, today, trainerName, startWith, 
   if (picked) {
     return (
       <div className="mx-auto max-w-md p-4 sm:p-7">
-        <button type="button" onClick={back} className="mb-3 inline-flex cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-[13px] text-text-lo">
+        <button type="button" disabled={pending} onClick={back} className="mb-3 inline-flex cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-[13px] text-text-lo">
           <ArrowLeft size={14} /> เลือกลูกค้าใหม่
         </button>
         <div className="rounded-xl border border-border bg-panel p-4">
@@ -106,18 +106,22 @@ export function SignOffClient({ clients, signed, today, trainerName, startWith, 
           </div>
         </div>
 
-        <p className="mt-4 mb-2 text-[14px] text-text-hi">ลูกค้าเซ็นชื่อในช่องสีขาว เพื่อยืนยันว่าเทรนครบ 1 ชั่วโมงแล้ว</p>
-        <SignaturePad ref={pad} onChange={setSignature} />
-        <div className="mt-2 flex justify-end">
-          <button type="button" onClick={() => pad.current?.clear()} className="inline-flex cursor-pointer items-center gap-1.5 border-none bg-transparent p-1 text-[13px] text-text-lo">
-            <Eraser size={14} /> ล้างแล้วเซ็นใหม่
-          </button>
-        </div>
+        <SignaturePad
+          memberName={picked.name}
+          disabled={pending}
+          onReview={() => confirmation.current?.scrollIntoView({ block: "nearest" })}
+          onChange={(path) => {
+            setError("");
+            setSignature(path);
+          }}
+        />
 
         {error && <div className="mt-2 rounded-lg border border-coral bg-coral-bg px-3 py-2.5 text-[13.5px] text-text-hi">{error}</div>}
-        <Button variant="confirm" onClick={confirm} disabled={pending || !signature} className="mt-3 w-full py-4 text-[16px]">
-          {pending ? "กำลังบันทึก..." : "ยืนยัน ตัด 1 ชั่วโมง"}
-        </Button>
+        <div ref={confirmation} className="mt-1 scroll-mb-4">
+          <Button variant="confirm" onClick={confirm} disabled={pending || !signature} className="w-full py-4 text-[16px]">
+            {pending ? "กำลังบันทึก..." : "ยืนยัน ตัด 1 ชั่วโมง"}
+          </Button>
+        </div>
       </div>
     );
   }

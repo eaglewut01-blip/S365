@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireFullStaff, requireRole } from "@/lib/session";
 import { todayBangkok } from "@/lib/dates";
-import { isSignature } from "@/lib/signature";
+import { hasSignatureInk } from "@/lib/signature";
 
 // Trainer logs that a session happened. Always starts "pending" — RLS
 // enforces trainer_id = the logged-in trainer and status = 'pending'.
@@ -101,7 +101,7 @@ const SIGN_PROBLEM: Record<string, string> = {
 export async function signPtSession(memberId: string, signature: string): Promise<{ error?: string; remaining?: number }> {
   await requireRole("trainer", "owner", "staff");
   if (!memberId) return { error: "เลือกลูกค้า" };
-  if (!isSignature(signature)) return { error: SIGN_PROBLEM.no_signature };
+  if (!hasSignatureInk(signature)) return { error: "กรุณาลากเส้นเซ็นชื่อให้ชัดเจนก่อนยืนยัน" };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("sign_pt_session", { p_member: memberId, p_signature: signature });
